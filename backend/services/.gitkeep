@@ -1,0 +1,7 @@
+# This directory will contain service files:
+# - auth.service.js (Day 3)
+# - embedding.service.js (Day 6)
+# - search.service.js (Day 7)
+# - ai.service.js (Day 8)
+# - ingest.service.js (Day 10)
+# - notify.service.js (Day 13)

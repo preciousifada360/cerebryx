@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Cerebryx",
+    "slug": "cerebryx",
+    "scheme": "cerebryx",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1B2B4B"
+    },
+    "ios": {
+      "bundleIdentifier": "com.cerebryx.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.cerebryx.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1B2B4B"
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-av",
+        { "microphonePermission": "Allow Cerebryx to record your voice notes." }
+      ],
+      "expo-web-browser"
+    ]
+  }
+}

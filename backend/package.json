@@ -1,0 +1,31 @@
+{
+  "name": "cerebryx-backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "@google/generative-ai": "^0.24.0",
+    "openai": "^4.78.0",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "bcrypt": "^5.1.1",
+    "pino": "^8.21.0",
+    "pino-http": "^9.0.0",
+    "pino-pretty": "^11.3.0",
+    "node-cron": "^3.0.3",
+    "dodopayments": "^0.18.0",
+    "dotenv": "^16.4.7",
+    "cors": "^2.8.5",
+    "helmet": "^8.0.0",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
