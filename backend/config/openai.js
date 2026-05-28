@@ -10,6 +10,7 @@ if (!apiKey) {
 
 const openai = new OpenAI({
   apiKey,
+  timeout: 30000, // 30 seconds default request timeout
 });
 
 module.exports = { openai };

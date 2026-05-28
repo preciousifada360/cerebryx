@@ -24,12 +24,23 @@ router.get('/export', auth, async (req, res, next) => {
     const userId = req.user.userId;
     logger.info({ userId }, 'Exporting memory data for user account');
 
-    // Fetch all stored embeddings chronologically
-    const { data: memories, error } = await supabase
-      .from('embeddings')
-      .select('chunk_text, created_at, source_label')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: true });
+    // Fetch all stored embeddings chronologically and user email in parallel
+    const [memoriesResult, userResult] = await Promise.all([
+      supabase
+        .from('embeddings')
+        .select('chunk_text, created_at, source_label')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('users')
+        .select('email')
+        .eq('id', userId)
+        .single()
+    ]);
+
+    const memories = memoriesResult.data;
+    const error = memoriesResult.error;
+    const userEmail = userResult.data?.email || 'Unknown User';
 
     if (error) {
       logger.error({ err: error.message, userId }, 'Failed to fetch memories for data export');
@@ -40,7 +51,7 @@ router.get('/export', auth, async (req, res, next) => {
       // Return a friendly text file even if empty
       res.setHeader('Content-Type', 'text/plain');
       res.setHeader('Content-Disposition', 'attachment; filename="cerebryx-export.txt"');
-      return res.send('Cerebryx Memory Export\n======================\n\nNo memories found in your brain yet.');
+      return res.send(`Cerebryx Memory Export\n======================\nUser: ${userEmail}\nExport Date: ${new Date().toLocaleDateString()}\n\nNo memories found in your brain yet.`);
     }
 
     // Format memories chronologically
@@ -58,7 +69,7 @@ router.get('/export', auth, async (req, res, next) => {
       })
       .join('\n---\n\n');
 
-    const fileContent = `Cerebryx Memory Export\n======================\nUser: ${req.user.email}\nExport Date: ${new Date().toLocaleDateString()}\nTotal Memories: ${memories.length}\n\n---\n\n${formattedExport}`;
+    const fileContent = `Cerebryx Memory Export\n======================\nUser: ${userEmail}\nExport Date: ${new Date().toLocaleDateString()}\nTotal Memories: ${memories.length}\n\n---\n\n${formattedExport}`;
 
     res.setHeader('Content-Type', 'text/plain');
     res.setHeader('Content-Disposition', 'attachment; filename="cerebryx-export.txt"');

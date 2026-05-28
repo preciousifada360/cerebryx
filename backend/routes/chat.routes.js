@@ -46,17 +46,19 @@ router.post('/chat', auth, chatRateLimiter, async (req, res, next) => {
     const responsePayload = await generateResponseStream(req.user.userId, trimmedMessage, res);
 
     // 3. Save assistant reply to Supabase with retrieved JSONB sources
-    const { error: assistantInsertError } = await supabase
-      .from('messages')
-      .insert({
-        user_id: req.user.userId,
-        role: 'assistant',
-        content: responsePayload.message,
-        sources: responsePayload.sources, // store array directly (supabase handles automatically)
-      });
+    if (responsePayload && responsePayload.message) {
+      const { error: assistantInsertError } = await supabase
+        .from('messages')
+        .insert({
+          user_id: req.user.userId,
+          role: 'assistant',
+          content: responsePayload.message,
+          sources: responsePayload.sources, // store array directly (supabase handles automatically)
+        });
 
-    if (assistantInsertError) {
-      logger.error({ err: assistantInsertError.message }, 'Database error saving assistant message');
+      if (assistantInsertError) {
+        logger.error({ err: assistantInsertError.message }, 'Database error saving assistant message');
+      }
     }
   } catch (err) {
     next(err);

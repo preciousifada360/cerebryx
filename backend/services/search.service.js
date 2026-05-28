@@ -13,6 +13,7 @@ const { supabase } = require('../config/db');
 const { generateEmbedding } = require('./embedding.service');
 const { getModel } = require('../config/gemini');
 const { approximateTokenCount } = require('../utils/tokenCounter');
+const { withRetry } = require('../utils/retry');
 const logger = require('../utils/logger');
 
 // ─── Search Configuration Defaults ──────────────────────────────
@@ -208,13 +209,23 @@ Return ONLY the 2 alternatives, one per line, no numbering, no explanation.
 
 Query: "${queryText}"`;
 
-    const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        maxOutputTokens: 60,
-        temperature: 0.3,
-      },
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let result;
+    try {
+      result = await withRetry(
+        () => model.generateContent({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            maxOutputTokens: 60,
+            temperature: 0.3,
+          },
+        }, { signal: controller.signal }),
+        'Gemini query expansion'
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!result || !result.response) {
       logger.warn('Query expansion: empty Gemini response — falling back to original query only');
@@ -278,6 +289,7 @@ async function searchMemories(userId, queryText, options = {}) {
     };
   }
 
+  const startTime = Date.now();
   const limit = options.limit || DEFAULT_MAX_RESULTS;
   const baseMinSimilarity = options.minSimilarity !== undefined ? options.minSimilarity : DEFAULT_MIN_SIMILARITY;
   const contextMaxTokens = options.contextMaxTokens || DEFAULT_CONTEXT_MAX_TOKENS;
@@ -435,6 +447,7 @@ async function searchMemories(userId, queryText, options = {}) {
       source_label: c.source_label,
     }));
 
+    const latencyMs = Date.now() - startTime;
     logger.info(
       {
         userId,
@@ -445,8 +458,9 @@ async function searchMemories(userId, queryText, options = {}) {
         tokenEstimate: currentTokenCount,
         queryVariants: queryVariants.length,
         adaptiveThreshold,
+        latencyMs,
       },
-      `Enhanced search completed: ${totalRawCandidates} raw → ${totalFound} unique → ${dedupedResults.length} deduped → ${results.length} returned (${currentTokenCount} tokens)`
+      `Enhanced search completed in ${latencyMs}ms: ${totalRawCandidates} raw → ${totalFound} unique → ${dedupedResults.length} deduped → ${results.length} returned (${currentTokenCount} tokens)`
     );
 
     return {

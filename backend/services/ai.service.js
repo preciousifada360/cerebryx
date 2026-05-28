@@ -7,6 +7,7 @@
 
 const { getModel } = require('../config/gemini');
 const { searchMemories } = require('./search.service');
+const { withRetry } = require('../utils/retry');
 const logger = require('../utils/logger');
 
 // ─── AI Generation Constraints ──────────────────────────────────
@@ -104,14 +105,29 @@ async function generateResponse(userId, userQuery, searchOptions = {}) {
     // Step 4: Call the Gemini model
     logger.debug({ model: GEMINI_MODEL }, 'Invoking Gemini Generative AI model...');
     const modelInstance = getModel();
-    const result = await modelInstance.generateContent({
-      contents: [{ role: 'user', parts: [{ text: promptText }] }],
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
-      generationConfig: {
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.1, // Low temperature for high factual precision
-      },
-    });
+    const geminiStart = Date.now();
+    
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let result;
+    try {
+      result = await withRetry(
+        () => modelInstance.generateContent({
+          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
+          generationConfig: {
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            temperature: 0.1, // Low temperature for high factual precision
+          },
+        }, { signal: controller.signal }),
+        'Gemini generateContent'
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    const durationMs = Date.now() - geminiStart;
+    logger.info({ durationMs, model: GEMINI_MODEL }, 'Gemini API call completed successfully');
 
     if (!result || !result.response) {
       throw new Error('Empty response from Google Generative AI');
@@ -161,6 +177,8 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
     throw new Error('generateResponseStream requires a valid userQuery');
   }
 
+  const controller = new AbortController();
+  const signal = controller.signal;
   let tokenTimeoutTimer = null;
   let clientDisconnected = false;
 
@@ -169,6 +187,11 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
     req.on('close', () => {
       clientDisconnected = true;
       logger.debug('Client closed connection. Aborting stream generation.');
+      try {
+        controller.abort(); // Cancel the Gemini network request stream
+      } catch (err) {
+        logger.debug({ err: err.message }, 'AbortController signal emit caught error');
+      }
       if (tokenTimeoutTimer) {
         clearTimeout(tokenTimeoutTimer);
         tokenTimeoutTimer = null;
@@ -227,7 +250,6 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
-      'Access-Control-Allow-Origin': '*',
     });
 
     // Start 15s token timeout
@@ -236,14 +258,19 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
     // Step 5: Call Gemini streaming API
     logger.debug({ model: GEMINI_MODEL }, 'Invoking Gemini streaming Generative AI model...');
     const modelInstance = getModel();
-    const result = await modelInstance.generateContentStream({
-      contents: [{ role: 'user', parts: [{ text: promptText }] }],
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
-      generationConfig: {
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.1,
-      },
-    });
+    const geminiStart = Date.now();
+
+    const result = await withRetry(
+      () => modelInstance.generateContentStream({
+        contents: [{ role: 'user', parts: [{ text: promptText }] }],
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
+        generationConfig: {
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          temperature: 0.1,
+        },
+      }, { signal }),
+      'Gemini generateContentStream'
+    );
 
     let fullResponseText = '';
     for await (const chunk of result.stream) {
@@ -261,6 +288,9 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
       clearTimeout(tokenTimeoutTimer);
       tokenTimeoutTimer = null;
     }
+
+    const durationMs = Date.now() - geminiStart;
+    logger.info({ durationMs, model: GEMINI_MODEL }, 'Gemini streaming response completed successfully');
 
     if (clientDisconnected) {
       throw new Error('Client disconnected before stream completed');
@@ -304,7 +334,9 @@ async function generateResponseStream(userId, userQuery, res, searchOptions = {}
         res.end();
       }
     }
-    throw error;
+    // Don't re-throw — the SSE error frame has already been sent to the client.
+    // Re-throwing would cause Express error handler to call res.status() on a finished response.
+    return { message: '', sources: [] };
   }
 }
 

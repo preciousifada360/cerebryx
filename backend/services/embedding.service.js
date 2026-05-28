@@ -36,6 +36,7 @@ async function generateEmbedding(text, attempt = 1) {
     throw new Error('generateEmbedding requires non-empty string input');
   }
 
+  const startTime = Date.now();
   try {
     const response = await openai.embeddings.create({
       model: EMBEDDING_MODEL,
@@ -46,6 +47,12 @@ async function generateEmbedding(text, attempt = 1) {
     if (!response.data || response.data.length === 0 || !response.data[0].embedding) {
       throw new Error('Invalid response structure from OpenAI Embeddings API');
     }
+
+    const latencyMs = Date.now() - startTime;
+    logger.info(
+      { model: EMBEDDING_MODEL, latencyMs, textLength: text.length },
+      'OpenAI Embedding API call completed successfully'
+    );
 
     return response.data[0].embedding;
   } catch (error) {
@@ -80,6 +87,7 @@ async function generateEmbeddingsBatch(texts, attempt = 1) {
     return [];
   }
 
+  const startTime = Date.now();
   try {
     const response = await openai.embeddings.create({
       model: EMBEDDING_MODEL,
@@ -95,6 +103,12 @@ async function generateEmbeddingsBatch(texts, attempt = 1) {
     const sortedEmbeddings = response.data
       .sort((a, b) => a.index - b.index)
       .map((item) => item.embedding);
+
+    const latencyMs = Date.now() - startTime;
+    logger.info(
+      { model: EMBEDDING_MODEL, latencyMs, batchSize: texts.length },
+      'Batch OpenAI Embedding API call completed successfully'
+    );
 
     return sortedEmbeddings;
   } catch (error) {
@@ -207,42 +221,13 @@ async function processAndStoreText(userId, text, options = {}) {
       retrieval_count: 0,
     }));
 
-    // 6. Bulk insert new embeddings into Supabase
+    // 6. Bulk insert/upsert new embeddings into Supabase using ON CONFLICT DO NOTHING (ignoreDuplicates)
     const { error: insertError } = await supabase
       .from('embeddings')
-      .insert(insertPayload);
+      .upsert(insertPayload, { onConflict: 'user_id,chunk_hash', ignoreDuplicates: true });
 
     if (insertError) {
-      // Handle rare race condition where duplicate hashes still try to insert
-      if (insertError.code === '23505') {
-        logger.warn(
-          { err: insertError.message, userId },
-          'Unique constraint violation on bulk insert, falling back to sequential retry...'
-        );
-
-        // Fallback to sequential insertion to safely skip duplicate keys
-        let storedSuccessfully = 0;
-        for (const record of insertPayload) {
-          const { error: singleInsertError } = await supabase
-            .from('embeddings')
-            .insert(record);
-
-          if (!singleInsertError) {
-            storedSuccessfully++;
-          } else if (singleInsertError.code !== '23505') {
-            // Re-throw if it is some other DB issue
-            logger.error({ err: singleInsertError.message }, 'Failed single insert fallback');
-            throw new Error(`Database save failure: ${singleInsertError.message}`);
-          }
-        }
-
-        return {
-          stored: storedSuccessfully,
-          skipped: chunkObjects.length - storedSuccessfully,
-        };
-      }
-
-      logger.error({ err: insertError.message, userId }, 'Bulk embedding insert failed');
+      logger.error({ err: insertError.message, userId }, 'Bulk embedding upsert failed');
       throw new Error(`Failed to store embeddings: ${insertError.message}`);
     }
 

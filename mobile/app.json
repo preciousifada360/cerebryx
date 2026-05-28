@@ -36,7 +36,16 @@
         "expo-av",
         { "microphonePermission": "Allow Cerebryx to record your voice notes." }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-share-intent",
+        {
+          "shareIntentOptions": {
+            "mimeTypes": ["text/plain"],
+            "excludedActivityTypes": []
+          }
+        }
+      ]
     ]
   }
 }

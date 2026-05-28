@@ -11,11 +11,13 @@ if (!apiKey) {
 const genAI = new GoogleGenerativeAI(apiKey);
 
 /**
- * Returns a generative model instance for gemini-3.1-flash-lite-preview.
+ * Returns a generative model instance. Respects GEMINI_MODEL env var or parameter.
+ * @param {string} [modelName] - Optional explicit model name.
  * @returns {GenerativeModel} The model instance.
  */
-function getModel() {
-  return genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite-preview' });
+function getModel(modelName) {
+  const model = modelName || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite-preview';
+  return genAI.getGenerativeModel({ model });
 }
 
 module.exports = { getModel };

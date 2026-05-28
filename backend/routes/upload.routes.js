@@ -103,7 +103,7 @@ router.post('/transcribe', auth, upload.single('audio'), async (req, res, next) 
     const response = await openai.audio.transcriptions.create({
       file,
       model: 'whisper-1',
-    });
+    }, { timeout: 60000 });
 
     logger.info(
       { userId: req.user.userId, textLength: response.text?.length },

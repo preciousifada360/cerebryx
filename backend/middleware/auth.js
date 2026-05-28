@@ -35,9 +35,9 @@ function auth(req, res, next) {
   const token = parts[1];
 
   try {
-    const decoded = jwt.verify(token, jwtSecret);
+    const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
     
-    if (!decoded.userId) {
+    if (!decoded.userId || decoded.type !== 'access') {
       return res.status(401).json({
         error: 'Access token is malformed',
         code: 'TOKEN_INVALID',

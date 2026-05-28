@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import theme from '../../config/theme';
 import api from '../../config/api';
 import VoiceInputButton from '../../components/voice/VoiceInputButton';
+import Toast from '../../components/ui/Toast';
 
 const MAX_CHARS = 50000;
 
@@ -39,14 +40,8 @@ export default function UploadScreen() {
   const [error, setError] = useState(null);
   const [isFocused, setIsFocused] = useState(false);
 
-  // Toast animation for success feedback
-  const toastProgress = useSharedValue(0);
-  const [showToast, setShowToast] = useState(false);
-
-  const animatedToastStyle = useAnimatedStyle(() => ({
-    opacity: toastProgress.value,
-    transform: [{ translateY: (1 - toastProgress.value) * 20 }],
-  }));
+  // Toast notification state
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
 
   // Send button spring scale
   const sendScale = useSharedValue(1);
@@ -55,17 +50,12 @@ export default function UploadScreen() {
   }));
 
   const showSuccessToast = useCallback((stored) => {
-    setResult(stored);
-    setShowToast(true);
-    toastProgress.value = withTiming(1, { duration: 250 });
-
-    setTimeout(() => {
-      toastProgress.value = withTiming(0, { duration: 250 });
-      setTimeout(() => {
-        setShowToast(false);
-        setResult(null);
-      }, 300);
-    }, 3000);
+    setToast({
+      visible: true,
+      message: `Saved! ${stored} ${stored === 1 ? 'chunk' : 'chunks'} stored`,
+      type: 'success',
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
 
   const handleUpload = useCallback(async () => {
@@ -245,17 +235,13 @@ export default function UploadScreen() {
           </Animated.View>
         </View>
 
-        {/* Floating Success Toast */}
-        {showToast && (
-          <Animated.View style={[styles.toastContainer, animatedToastStyle]}>
-            <View style={styles.toast}>
-              <Feather name="check-circle" size={16} color="#FFFFFF" style={styles.toastIcon} />
-              <Text style={styles.toastText}>
-                Saved! {result} {result === 1 ? 'chunk' : 'chunks'} stored
-              </Text>
-            </View>
-          </Animated.View>
-        )}
+        {/* Toast Notification */}
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          visible={toast.visible}
+          onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: cerebryx-backend
+    env: node
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: SUPABASE_URL
+        sync: true
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: true
+      - key: OPENAI_API_KEY
+        sync: true
+      - key: GEMINI_API_KEY
+        sync: true
+      - key: JWT_SECRET
+        sync: true
+      - key: SEARCH_MIN_SIMILARITY
+        value: "0.75"
+      - key: ENABLE_QUERY_EXPANSION
+        value: "true"

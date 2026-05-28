@@ -6,10 +6,15 @@ const logger = require('../utils/logger');
 
 const BCRYPT_ROUNDS = 12;
 const jwtSecret = process.env.JWT_SECRET;
+const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET || jwtSecret;
 
 if (!jwtSecret) {
   logger.error('Missing JWT_SECRET in environment variables');
   throw new Error('Missing JWT_SECRET in environment variables');
+}
+
+if (!process.env.JWT_REFRESH_SECRET) {
+  logger.warn('JWT_REFRESH_SECRET not set — falling back to JWT_SECRET. Set a separate secret for production.');
 }
 
 /**
@@ -28,8 +33,9 @@ class AuthError extends Error {
  * Helper to generate signed access tokens (15m expiry).
  */
 function generateAccessToken(userId) {
-  return jwt.sign({ userId }, jwtSecret, {
+  return jwt.sign({ userId, type: 'access' }, jwtSecret, {
     expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
+    algorithm: 'HS256',
   });
 }
 
@@ -37,8 +43,9 @@ function generateAccessToken(userId) {
  * Helper to generate signed refresh tokens (7d expiry).
  */
 function generateRefreshToken(userId) {
-  return jwt.sign({ userId }, jwtSecret, {
+  return jwt.sign({ userId, type: 'refresh' }, jwtRefreshSecret, {
     expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
+    algorithm: 'HS256',
   });
 }
 
@@ -186,10 +193,13 @@ async function refresh(refreshToken) {
     throw new AuthError('Refresh token is required', 400, 'VALIDATION_ERROR');
   }
 
-  // 1. Verify refreshToken JWT signature
+  // 1. Verify refreshToken JWT signature and type claim
   let decoded;
   try {
-    decoded = jwt.verify(refreshToken, jwtSecret);
+    decoded = jwt.verify(refreshToken, jwtRefreshSecret, { algorithms: ['HS256'] });
+    if (!decoded || decoded.type !== 'refresh') {
+      throw new Error('Malformed refresh token or incorrect type claim');
+    }
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
       throw new AuthError('Refresh token has expired', 401, 'REFRESH_TOKEN_EXPIRED');
@@ -197,14 +207,16 @@ async function refresh(refreshToken) {
     throw new AuthError('Refresh token is invalid', 401, 'REFRESH_TOKEN_INVALID');
   }
 
-  // 2. Check if token exists in sessions table
-  const { data: session, error: sessionError } = await supabase
+  // 2. Atomically consume (delete) the session in the database to prevent TOCTOU race conditions
+  const { data: deletedSessions, error: deleteError } = await supabase
     .from('sessions')
-    .select('*')
+    .delete()
     .eq('refresh_token', refreshToken)
-    .single();
+    .select();
 
-  if (sessionError || !session) {
+  const session = deletedSessions && deletedSessions[0];
+
+  if (deleteError || !session) {
     // Replay attack / compromise detection:
     // If token has valid signature but does not exist in our DB, nuke all active sessions for this user
     if (decoded && decoded.userId) {
@@ -217,17 +229,12 @@ async function refresh(refreshToken) {
     throw new AuthError('Refresh token is invalid or has already been used', 401, 'REFRESH_TOKEN_INVALID');
   }
 
-  // 3. Verify expiry dates against database
+  // 3. Verify expiry dates
   if (new Date(session.expires_at) < new Date()) {
-    // Delete expired session
-    await supabase.from('sessions').delete().eq('id', session.id);
     throw new AuthError('Refresh token has expired', 401, 'REFRESH_TOKEN_EXPIRED');
   }
 
-  // 4. Delete old session (Token Rotation)
-  await supabase.from('sessions').delete().eq('id', session.id);
-
-  // 5. Generate new pair
+  // 4. Generate new pair
   const newAccessToken = generateAccessToken(session.user_id);
   const newRefreshToken = generateRefreshToken(session.user_id);
   const newExpiresAt = getRefreshTokenExpiryDate();

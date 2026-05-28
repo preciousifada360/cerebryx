@@ -1,14 +1,25 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const authService = require('../services/auth.service');
 const authMiddleware = require('../middleware/auth');
+const { supabase } = require('../config/db');
 
 const router = express.Router();
+
+// Rate limiter configuration for login/registration (clamped to 5 attempts per 15 minutes per IP)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 mins
+  max: process.env.NODE_ENV === 'test' ? 100 : 5,
+  message: { error: 'Too many authentication attempts. Please try again in 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 /**
  * POST /auth/register
  * Register a new user and return tokens.
  */
-router.post('/register', async (req, res, next) => {
+router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const result = await authService.register(email, password);
@@ -22,7 +33,7 @@ router.post('/register', async (req, res, next) => {
  * POST /auth/login
  * Log in a user and return tokens.
  */
-router.post('/login', async (req, res, next) => {
+router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const result = await authService.login(email, password);
@@ -36,7 +47,7 @@ router.post('/login', async (req, res, next) => {
  * POST /auth/refresh
  * Refresh access and refresh tokens.
  */
-router.post('/refresh', async (req, res, next) => {
+router.post('/refresh', authLimiter, async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
     const result = await authService.refresh(refreshToken);

@@ -42,6 +42,8 @@ router.get('/', auth, async (req, res, next) => {
   }
 });
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * DELETE /memories/:id
  * Deletes a memory chunk. Enforces ownership check.
@@ -55,6 +57,10 @@ router.delete('/:id', auth, async (req, res, next) => {
 
     if (!id) {
       return res.status(400).json({ error: 'Memory ID is required.' });
+    }
+
+    if (!UUID_REGEX.test(id)) {
+      return res.status(400).json({ error: 'Invalid Memory ID format. Must be a valid UUID.' });
     }
 
     // Verify ownership and delete in one database query

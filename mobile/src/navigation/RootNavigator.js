@@ -1,10 +1,12 @@
 import React from 'react';
 import { View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import useAuth from '../hooks/useAuth';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
 import useTheme from '../hooks/useTheme';
+
+export const navigationRef = createNavigationContainerRef();
 
 /**
  * Root Application Navigator.
@@ -21,7 +23,7 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       {user ? (
         <AppNavigator />
       ) : (
