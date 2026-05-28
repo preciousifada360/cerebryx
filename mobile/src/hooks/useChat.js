@@ -92,6 +92,7 @@ export default function useChat() {
       sources: [],
       isStreaming: false,
       timestamp: new Date(),
+      isNew: true,
     };
 
     const optimisticAiMessage = {
@@ -101,6 +102,7 @@ export default function useChat() {
       sources: [],
       isStreaming: true,
       timestamp: new Date(),
+      isNew: true,
     };
 
     // Prepend (since FlatList is inverted: [latest, previous, oldest])

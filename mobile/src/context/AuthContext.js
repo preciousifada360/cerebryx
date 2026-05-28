@@ -38,7 +38,10 @@ export function AuthProvider({ children }) {
           try {
             const response = await api.get('/auth/test-protected');
             if (response.data?.success) {
-              setUser({ id: response.data.userId });
+              setUser({ 
+                id: response.data.userId,
+                email: response.data.email,
+              });
             }
           } catch (e) {
             // Token is invalid/expired and silent refresh failed

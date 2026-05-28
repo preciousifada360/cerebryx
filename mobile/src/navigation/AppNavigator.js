@@ -4,18 +4,20 @@ import { Feather } from '@expo/vector-icons';
 import HomeScreen from '../screens/home/HomeScreen';
 import ChatScreen from '../screens/app/ChatScreen';
 import UploadScreen from '../screens/app/UploadScreen';
-import SettingsScreen from '../screens/app/SettingsScreen';
+import SettingsScreen from '../screens/settings/SettingsScreen';
 import TimelineScreen from '../screens/timeline/TimelineScreen';
-import theme from '../config/theme';
+import useTheme from '../hooks/useTheme';
 
 const Tab = createBottomTabNavigator();
 
 /**
  * Bottom Tab Navigator for the main application screens.
  * Exposes: Home, Chat, Upload, and Settings.
- * Styled using design system tokens.
+ * Styled dynamically using useTheme hook.
  */
 export default function AppNavigator() {
+  const { theme } = useTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -45,6 +47,7 @@ export default function AppNavigator() {
         tabBarInactiveTintColor: theme.colors.tabInactive,
         tabBarStyle: {
           backgroundColor: theme.colors.tabBackground,
+          borderTopWidth: 0.5,
           borderTopColor: theme.colors.border,
           height: 64,
           paddingBottom: 8,

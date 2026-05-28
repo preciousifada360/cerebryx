@@ -35,13 +35,13 @@ export default function Button({
 
   const handlePressIn = () => {
     if (!disabled && !loading) {
-      scale.value = withSpring(0.96, { damping: 15, stiffness: 200 });
+      scale.value = withSpring(0.92, { stiffness: 300, damping: 20 });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1);
+    scale.value = withSpring(1, { stiffness: 300, damping: 20 });
   };
 
   const getVariantStyles = () => {

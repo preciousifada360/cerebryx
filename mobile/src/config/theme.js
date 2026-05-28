@@ -58,15 +58,15 @@ const darkColorOverrides = {
   primaryLight: '#1E2348',
 
   background: '#0F0F12',
-  surface: '#1A1A22',
-  surfaceElevated: '#242430',
+  surface: '#1A1A1F',
+  surfaceElevated: '#252529',
 
-  textPrimary: '#EEEEF5',
-  textSecondary: '#9090A8',
-  textTertiary: '#606078',
+  textPrimary: '#F0F0F2',
+  textSecondary: '#A0A0A8',
+  textTertiary: '#606068',
 
-  border: '#2A2A38',
-  borderStrong: '#3A3A50',
+  border: '#2A2A30',
+  borderStrong: '#404048',
 
   error: '#E74C3C',
   errorLight: '#2D1515',

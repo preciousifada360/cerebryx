@@ -22,6 +22,7 @@ import useChat from '../../hooks/useChat';
 import MessageBubble from '../../components/chat/MessageBubble';
 import TypingIndicator from '../../components/chat/TypingIndicator';
 import ChatInput from '../../components/chat/ChatInput';
+import EmptyState from '../../components/ui/EmptyState';
 
 /**
  * Premium ChatScreen delivering word-by-word grounding and citations.
@@ -147,7 +148,13 @@ export default function ChatScreen() {
               <Text style={styles.loadingText}>Synthesizing your memories...</Text>
             </View>
           ) : messages.length === 0 ? (
-            <EmptyState />
+            <EmptyState
+              icon="💬"
+              title="Ask your brain anything"
+              subtitle="Add some notes first so your brain has something to remember."
+              ctaLabel="Add my first memory"
+              onCta={() => navigation.navigate('Upload')}
+            />
           ) : (
             <FlatList
               ref={flatListRef}
@@ -193,22 +200,7 @@ export default function ChatScreen() {
   );
 }
 
-/**
- * Premium Notion-meets-Arc styled EmptyState when chat is blank.
- */
-function EmptyState() {
-  return (
-    <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconContainer}>
-        <Feather name="cpu" size={32} color={theme.colors.primary} />
-      </View>
-      <Text style={styles.emptyTitle}>Your brain is connected</Text>
-      <Text style={styles.emptySub}>
-        Ask anything to search and synthesize your stored notes, facts, and documents in real time.
-      </Text>
-    </View>
-  );
-}
+// Local EmptyState function removed in favour of global reusable EmptyState component
 
 const styles = StyleSheet.create({
   safeArea: {

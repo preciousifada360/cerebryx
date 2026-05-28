@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import useAuth from '../hooks/useAuth';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
-import theme from '../config/theme';
+import useTheme from '../hooks/useTheme';
 
 /**
  * Root Application Navigator.
@@ -14,9 +14,10 @@ import theme from '../config/theme';
  */
 export default function RootNavigator() {
   const { user, isLoading, onboardingComplete } = useAuth();
+  const { theme } = useTheme();
 
   if (isLoading) {
-    return <View style={styles.blankContainer} />;
+    return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />;
   }
 
   return (
@@ -31,10 +32,3 @@ export default function RootNavigator() {
     </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  blankContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-});

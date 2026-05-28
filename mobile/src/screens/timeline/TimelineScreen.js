@@ -16,6 +16,7 @@ import theme from '../../config/theme'; // visual tokens
 import api from '../../config/api';
 import MemoryCard from '../../components/memory/MemoryCard';
 import MemoryModal from '../../components/memory/MemoryModal';
+import EmptyState from '../../components/ui/EmptyState';
 
 /**
  * TimelineScreen — Group and present all personal memories in a clean SectionList.
@@ -173,25 +174,13 @@ export default function TimelineScreen() {
           }
         />
       ) : (
-        /* Designed Empty State from UX Specs */
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconBg}>
-            <Feather name="brain" size={32} color={theme.colors.primary} />
-          </View>
-          <Text style={styles.emptyTitle}>Your brain is empty</Text>
-          <Text style={styles.emptySubtitle}>
-            Start by uploading some notes, or just have a conversation.
-          </Text>
-          <Pressable
-            onPress={() => navigation.navigate('Upload')}
-            style={({ pressed }) => [
-              styles.emptyButton,
-              pressed && styles.buttonPressed,
-            ]}
-          >
-            <Text style={styles.emptyButtonText}>Add your first memory</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          icon="🧠"
+          title="Your brain is empty"
+          subtitle="Start by uploading some notes, or just have a conversation."
+          ctaLabel="Add your first memory"
+          onCta={() => navigation.navigate('Upload')}
+        />
       )}
 
       {/* Memory Details Modal Sheet */}

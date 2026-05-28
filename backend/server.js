@@ -46,7 +46,7 @@ app.use('/', require('./routes/chat.routes'));                 // Day 5
 app.use('/upload', require('./routes/upload.routes'));     // Day 10
 // app.use('/search', require('./routes/search.routes'));     // Day 7
 app.use('/memories', require('./routes/memory.routes'));   // Day 10
-// app.use('/account', require('./routes/account.routes'));   // Day 12
+app.use('/account', require('./routes/account.routes'));   // Day 12
 // app.use('/notify', require('./routes/notify.routes'));     // Day 13
 
 // ─── Error Handling (must be after all routes) ──────────────

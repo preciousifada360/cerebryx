@@ -62,10 +62,24 @@ router.post('/logout', authMiddleware, async (req, res, next) => {
 
 /**
  * GET /auth/test-protected
- * A simple protected route used only for testing and verification.
+ * A simple protected route used only for testing, session initialisation, and verification.
  */
-router.get('/test-protected', authMiddleware, (req, res) => {
-  res.json({ success: true, userId: req.user.userId });
+router.get('/test-protected', authMiddleware, async (req, res, next) => {
+  try {
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('email')
+      .eq('id', req.user.userId)
+      .single();
+
+    if (error || !user) {
+      return res.status(401).json({ error: 'Session user not found.' });
+    }
+
+    res.json({ success: true, userId: req.user.userId, email: user.email });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

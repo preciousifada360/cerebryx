@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,6 +14,7 @@ import Animated, {
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import theme from '../../config/theme';
+import VoiceInputButton from '../voice/VoiceInputButton';
 
 /**
  * Premium ChatInput bar incorporating responsive send buttons, spring scale effects,
@@ -21,9 +22,16 @@ import theme from '../../config/theme';
  */
 export default function ChatInput({ onSend, isStreaming, autoFocus = false, value = '', onChangeText, isOffline = false }) {
   const sendScale = useSharedValue(1);
+  const sendOpacity = useSharedValue(0.4);
+
+  const isSendDisabled = !value.trim() || isStreaming || isOffline;
+
+  useEffect(() => {
+    sendOpacity.value = withTiming(isSendDisabled ? 0.4 : 1, { duration: 150 });
+  }, [isSendDisabled]);
 
   const handleSend = () => {
-    if (!value.trim() || isStreaming || isOffline) return;
+    if (isSendDisabled) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onSend(value.trim());
@@ -32,7 +40,7 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
   };
 
   const handlePressIn = () => {
-    if (value.trim() && !isStreaming && !isOffline) {
+    if (!isSendDisabled) {
       sendScale.value = withSpring(0.9, { damping: 10, stiffness: 300 });
     }
   };
@@ -44,32 +52,26 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
   const animatedSendStyle = useAnimatedStyle(() => {
     return {
       transform: [{ scale: sendScale.value }],
+      opacity: sendOpacity.value,
     };
   });
-
-  const handleVoicePress = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    // Placeholder alert to indicate Day 11 integration
-    alert('Voice memory capture will be integrated on Day 11.');
-  };
-
-  const isSendDisabled = !value.trim() || isStreaming || isOffline;
 
   return (
     <View style={styles.outerContainer}>
       <View style={styles.inputContainer}>
         {/* Left Voice Trigger */}
-        <Pressable
-          onPress={handleVoicePress}
-          style={({ pressed }) => [
-            styles.iconButton,
-            pressed && styles.iconButtonPressed,
-          ]}
-        >
-          <Feather name="mic" size={20} color={theme.colors.textSecondary} />
-        </Pressable>
+        <VoiceInputButton
+          iconOnly
+          onTranscript={(text) => {
+            if (text) {
+              onChangeText(text);
+            }
+          }}
+          style={{ marginRight: 4 }}
+        />
 
         {/* Central Text Area */}
+
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -83,7 +85,6 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
           autoFocus={autoFocus}
         />
 
-        {/* Right Animated Send Trigger */}
         <Animated.View style={animatedSendStyle}>
           <Pressable
             onPress={handleSend}
@@ -93,7 +94,6 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
             style={[
               styles.sendButton,
               isSendDisabled && styles.sendButtonDisabled,
-              isOffline && { opacity: 0.4 },
             ]}
           >
             <Feather
