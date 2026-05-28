@@ -23,6 +23,10 @@ web-build/
 /backend/build
 /mobile/build
 
+# Native folders
+/mobile/android/
+/mobile/ios/
+
 # Logs
 *.log
 npm-debug.log*
