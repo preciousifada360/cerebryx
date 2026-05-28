@@ -26,7 +26,9 @@
       "permissions": [
         "RECORD_AUDIO",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
@@ -34,18 +36,27 @@
       "expo-notifications",
       [
         "expo-av",
-        { "microphonePermission": "Allow Cerebryx to record your voice notes." }
+        {
+          "microphonePermission": "Allow Cerebryx to record your voice notes."
+        }
       ],
-      "expo-web-browser",
       [
         "expo-share-intent",
         {
           "shareIntentOptions": {
-            "mimeTypes": ["text/plain"],
+            "mimeTypes": [
+              "text/plain"
+            ],
             "excludedActivityTypes": []
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "13ebdff3-69a1-4bd1-bd98-51d4e319178f"
+      }
+    },
+    "owner": "lighthousetechsolutions"
   }
 }
