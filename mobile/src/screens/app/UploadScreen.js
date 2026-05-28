@@ -22,6 +22,7 @@ import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import theme from '../../config/theme';
 import api from '../../config/api';
+import VoiceInputButton from '../../components/voice/VoiceInputButton';
 
 const MAX_CHARS = 50000;
 
@@ -36,6 +37,7 @@ export default function UploadScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [isFocused, setIsFocused] = useState(false);
 
   // Toast animation for success feedback
   const toastProgress = useSharedValue(0);
@@ -168,13 +170,15 @@ export default function UploadScreen() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="Paste your text here — meeting notes, WhatsApp exports, journal entries, voice transcriptions..."
+              placeholder={isFocused ? "" : "Example: Weekly team sync. Sarah taking lead on design sprint. Launch pushed to Q3. Budget approved for new tools — need to decide which ones by end of month."}
               placeholderTextColor={theme.components.input.placeholderColor}
               style={styles.textInput}
               multiline
               textAlignVertical="top"
               editable={!isLoading}
               scrollEnabled={false}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
             />
           </View>
 
@@ -194,6 +198,18 @@ export default function UploadScreen() {
               {charCount.toLocaleString()} / {MAX_CHARS.toLocaleString()}
             </Text>
           </View>
+
+          {/* Voice Input Button */}
+          <VoiceInputButton
+            onTranscript={(transcribedText) => {
+              if (transcribedText) {
+                setText((prevText) => {
+                  const prefix = prevText.trim() ? `${prevText}\n\n` : '';
+                  return `${prefix}${transcribedText}`;
+                });
+              }
+            }}
+          />
 
           {/* Error Banner */}
           {error && (

@@ -9,8 +9,19 @@ const express = require('express');
 const auth = require('../middleware/auth');
 const { ingestText } = require('../services/ingest.service');
 const logger = require('../utils/logger');
+const multer = require('multer');
+const { openai } = require('../config/openai');
+const { toFile } = require('openai');
 
 const router = express.Router();
+
+// Multer in-memory storage configuration
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB max file size
+  },
+});
 
 /**
  * POST /upload
@@ -67,4 +78,49 @@ router.post('/', auth, async (req, res, next) => {
   }
 });
 
+/**
+ * POST /upload/transcribe
+ * Accept an audio file in multipart form-data, transcribe via OpenAI Whisper,
+ * and return the text transcription.
+ *
+ * Form-data key: 'audio'
+ * Returns: { transcript: string }
+ */
+router.post('/transcribe', auth, upload.single('audio'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No audio file provided in request.' });
+    }
+
+    logger.debug(
+      { userId: req.user.userId, filename: req.file.originalname, size: req.file.size },
+      'Receiving audio file upload. Sending to OpenAI Whisper API...'
+    );
+
+    // Convert multer buffer to OpenAI File object using the toFile helper
+    const file = await toFile(req.file.buffer, req.file.originalname || 'recording.m4a');
+
+    const response = await openai.audio.transcriptions.create({
+      file,
+      model: 'whisper-1',
+    });
+
+    logger.info(
+      { userId: req.user.userId, textLength: response.text?.length },
+      'Successfully transcribed audio'
+    );
+
+    return res.status(200).json({
+      transcript: response.text || '',
+    });
+  } catch (err) {
+    logger.error(
+      { err: err.message, userId: req.user?.userId },
+      'Error during audio transcription API call'
+    );
+    next(err);
+  }
+});
+
 module.exports = router;
+
