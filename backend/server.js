@@ -41,11 +41,11 @@ app.use(
 app.use('/health', healthRoutes);
 
 // Future route mounts (uncomment as you build each day):
-// app.use('/auth', require('./routes/auth.routes'));         // Day 3
-// app.use('/chat', require('./routes/chat.routes'));         // Day 5
-// app.use('/upload', require('./routes/upload.routes'));     // Day 10
+app.use('/auth', require('./routes/auth.routes'));         // Day 3
+app.use('/', require('./routes/chat.routes'));                 // Day 5
+app.use('/upload', require('./routes/upload.routes'));     // Day 10
 // app.use('/search', require('./routes/search.routes'));     // Day 7
-// app.use('/memories', require('./routes/memory.routes'));   // Day 10
+app.use('/memories', require('./routes/memory.routes'));   // Day 10
 // app.use('/account', require('./routes/account.routes'));   // Day 12
 // app.use('/notify', require('./routes/notify.routes'));     // Day 13
 
