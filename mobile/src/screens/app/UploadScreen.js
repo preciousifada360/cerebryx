@@ -39,8 +39,19 @@ export default function UploadScreen() {
   const [error, setError] = useState(null);
   const [isFocused, setIsFocused] = useState(false);
 
+  // AI results panel after upload
+  const [uploadResult, setUploadResult] = useState(null); // { stored, summary, actionItems }
+
   // Toast notification state
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
+
+  // Spring animation for results panel
+  const resultsPanelScale = useSharedValue(0.95);
+  const resultsPanelOpacity = useSharedValue(0);
+  const animatedResultsStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: resultsPanelScale.value }],
+    opacity: resultsPanelOpacity.value,
+  }));
 
   // Send button spring scale
   const sendScale = useSharedValue(1);
@@ -66,20 +77,22 @@ export default function UploadScreen() {
     setIsLoading(true);
 
     try {
-      const payload = {
-        text: text.trim(),
-      };
-
-      if (sourceLabel.trim()) {
-        payload.sourceLabel = sourceLabel.trim();
-      }
+      const payload = { text: text.trim() };
+      if (sourceLabel.trim()) payload.sourceLabel = sourceLabel.trim();
 
       const response = await api.post('/upload', payload);
       const data = response.data;
 
-      showSuccessToast(data.stored);
-      setText('');
-      setSourceLabel('');
+      // Show results panel with AI summary
+      setUploadResult({
+        stored: data.stored,
+        summary: data.summary || [],
+        actionItems: data.actionItems || [],
+      });
+      resultsPanelScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+      resultsPanelOpacity.value = withSpring(1);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (err) {
       const message =
         err.response?.data?.error ||
@@ -89,7 +102,7 @@ export default function UploadScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [text, sourceLabel, isLoading, showSuccessToast]);
+  }, [text, sourceLabel, isLoading]);
 
   const handlePressIn = () => {
     if (text.trim() && !isLoading) {
@@ -207,6 +220,56 @@ export default function UploadScreen() {
               <Feather name="alert-circle" size={16} color={theme.colors.error} style={s.errorIcon} />
               <Text style={s.errorText}>{error}</Text>
             </View>
+          )}
+
+          {/* AI Results Panel */}
+          {uploadResult && (
+            <Animated.View style={[s.resultsPanel, animatedResultsStyle]}>
+              <View style={s.resultsPanelHeader}>
+                <Text style={s.resultsPanelTitle}>✨ What your brain captured</Text>
+                <Text style={s.resultsPanelSub}>{uploadResult.stored} chunk{uploadResult.stored !== 1 ? 's' : ''} stored</Text>
+              </View>
+
+              {uploadResult.summary.length > 0 && (
+                <View style={s.summaryList}>
+                  {uploadResult.summary.map((bullet, i) => (
+                    <View key={i} style={s.summaryRow}>
+                      <View style={s.bulletDot} />
+                      <Text style={s.summaryText}>{bullet}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {uploadResult.actionItems.length > 0 && (
+                <View style={s.actionItemsSection}>
+                  <Text style={s.actionItemsLabel}>Action items detected</Text>
+                  {uploadResult.actionItems.map((item, i) => (
+                    <View key={i} style={s.actionItemRow}>
+                      <Feather name="square" size={14} color={theme.colors.primary} style={{ marginTop: 2 }} />
+                      <Text style={s.actionItemText}>{item}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <View style={s.resultsPanelActions}>
+                <Pressable
+                  style={s.askButton}
+                  onPress={() => {
+                    const q = uploadResult.summary[0]
+                      ? `Tell me more about: "${uploadResult.summary[0]}"`
+                      : 'What did I just save?';
+                    setUploadResult(null);
+                    setText('');
+                    setSourceLabel('');
+                  }}
+                >
+                  <Feather name="refresh-cw" size={14} color={theme.colors.primary} />
+                  <Text style={s.askButtonText}>Save another</Text>
+                </Pressable>
+              </View>
+            </Animated.View>
           )}
         </ScrollView>
 
@@ -400,5 +463,103 @@ const makeStyles = (theme) =>
       color: '#FFFFFF',
       fontSize: theme.typography.md.fontSize,
       fontFamily: theme.typography.fontFamilySemiBold,
+    },
+    // ── AI Results Panel ──
+    resultsPanel: {
+      backgroundColor: theme.colors.primaryLight,
+      borderRadius: theme.borderRadius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.primary + '40',
+      marginTop: theme.spacing.lg,
+      overflow: 'hidden',
+      ...theme.shadows.sm,
+    },
+    resultsPanelHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.primary + '25',
+    },
+    resultsPanelTitle: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.primary,
+    },
+    resultsPanelSub: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.primary + 'AA',
+    },
+    summaryList: {
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    summaryRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+    },
+    bulletDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.colors.primary,
+      marginTop: 7,
+    },
+    summaryText: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+      flex: 1,
+      lineHeight: 20,
+    },
+    actionItemsSection: {
+      padding: theme.spacing.md,
+      paddingTop: 0,
+      gap: theme.spacing.xs,
+    },
+    actionItemsLabel: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+      marginBottom: theme.spacing.xs,
+    },
+    actionItemRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+      paddingVertical: 2,
+    },
+    actionItemText: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+      flex: 1,
+      lineHeight: 20,
+    },
+    resultsPanelActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      padding: theme.spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.primary + '25',
+    },
+    askButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: 9999,
+      backgroundColor: theme.colors.primary + '18',
+    },
+    askButtonText: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.primary,
     },
   });

@@ -125,6 +125,12 @@ export default function TimelineScreen() {
     setMemories((prev) => prev.filter((m) => m.id !== deletedId));
   };
 
+  const handleMemoryUpdated = (updatedId, newText) => {
+    setMemories((prev) =>
+      prev.map((m) => m.id === updatedId ? { ...m, chunk_text: newText } : m)
+    );
+  };
+
   const sections = getSections();
   const s = makeStyles(theme);
 
@@ -190,6 +196,7 @@ export default function TimelineScreen() {
         memory={selectedMemory}
         onClose={() => setModalVisible(false)}
         onDelete={handleMemoryDeleted}
+        onUpdate={handleMemoryUpdated}
         navigation={navigation}
       />
     </SafeAreaView>

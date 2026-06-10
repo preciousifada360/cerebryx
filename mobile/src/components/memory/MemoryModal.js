@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,6 +8,8 @@ import {
   ScrollView,
   SafeAreaView,
   Alert,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -16,15 +18,50 @@ import api from '../../config/api';
 
 /**
  * MemoryModal — Premium bottom sheet modal presenting a scrollable view of the full
- * memory content, metadata details (origin, date, frequency), and action shortcuts.
+ * memory content, metadata details, related memories panel, and inline edit capability.
  */
-export default function MemoryModal({ visible, memory, onClose, onDelete, navigation }) {
+export default function MemoryModal({ visible, memory, onClose, onDelete, onUpdate, navigation }) {
   const { theme } = useTheme();
+
+  // Edit state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // Related memories state
+  const [related, setRelated] = useState([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
+
+  // Reset edit and related when memory changes
+  useEffect(() => {
+    if (memory) {
+      setEditText(memory.chunk_text || memory.content || '');
+      setIsEditing(false);
+      setRelated([]);
+      // Fetch related memories after a short delay to not block modal open
+      const timer = setTimeout(() => fetchRelated(memory.id), 400);
+      return () => clearTimeout(timer);
+    }
+  }, [memory?.id]);
+
+  const fetchRelated = async (id) => {
+    if (!id) return;
+    setLoadingRelated(true);
+    try {
+      const res = await api.get(`/memories/${id}/related`);
+      setRelated(res.data?.related || []);
+    } catch {
+      // related is best-effort
+      setRelated([]);
+    } finally {
+      setLoadingRelated(false);
+    }
+  };
 
   if (!memory) return null;
 
   const text = memory.chunk_text || memory.content || '';
-  
+
   const formatDateFull = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
@@ -34,6 +71,15 @@ export default function MemoryModal({ visible, memory, onClose, onDelete, naviga
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+    });
+  };
+
+  const formatDateShort = (dateStr) => {
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
     });
   };
 
@@ -69,6 +115,25 @@ export default function MemoryModal({ visible, memory, onClose, onDelete, naviga
     onClose();
     const question = `What did I note about: "${text.substring(0, 80)}..."?`;
     navigation.navigate('Chat', { prefilledText: question });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editText.trim() || editText.trim() === text) {
+      setIsEditing(false);
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setIsSavingEdit(true);
+    try {
+      await api.patch(`/memories/${memory.id}`, { text: editText.trim() });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      if (onUpdate) onUpdate(memory.id, editText.trim());
+      setIsEditing(false);
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.error || 'Failed to save changes.');
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const confirmDelete = () => {
@@ -108,7 +173,7 @@ export default function MemoryModal({ visible, memory, onClose, onDelete, naviga
     >
       <View style={s.overlay}>
         <Pressable style={s.dismissArea} onPress={onClose} />
-        
+
         <SafeAreaView style={s.sheetContainer}>
           {/* Drag Handle */}
           <View style={s.handleContainer}>
@@ -118,9 +183,23 @@ export default function MemoryModal({ visible, memory, onClose, onDelete, naviga
           {/* Modal Header */}
           <View style={s.header}>
             <Text style={s.headerTitle}>Memory Details</Text>
-            <Pressable style={s.closeButton} onPress={onClose}>
-              <Feather name="x" size={20} color={theme.colors.textSecondary} />
-            </Pressable>
+            <View style={s.headerActions}>
+              {!isEditing && (
+                <Pressable
+                  style={s.editHeaderButton}
+                  onPress={() => {
+                    setEditText(text);
+                    setIsEditing(true);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  }}
+                >
+                  <Feather name="edit-2" size={16} color={theme.colors.primary} />
+                </Pressable>
+              )}
+              <Pressable style={s.closeButton} onPress={onClose}>
+                <Feather name="x" size={20} color={theme.colors.textSecondary} />
+              </Pressable>
+            </View>
           </View>
 
           {/* Scrollable Content */}
@@ -129,49 +208,131 @@ export default function MemoryModal({ visible, memory, onClose, onDelete, naviga
             contentContainerStyle={s.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <Text style={s.fullText}>{text}</Text>
-
-            <View style={s.metaContainer}>
-              <View style={s.metaRow}>
-                <Text style={s.metaLabel}>Source Origin</Text>
-                <View style={[s.sourceBadge, { backgroundColor: colors.bg }]}>
-                  <Feather name={getSourceIcon(source)} size={12} color={colors.text} />
-                  <Text style={[s.sourceText, { color: colors.text }]}>{source}</Text>
+            {/* Memory text — view or edit mode */}
+            {isEditing ? (
+              <View style={s.editContainer}>
+                <TextInput
+                  value={editText}
+                  onChangeText={setEditText}
+                  style={s.editInput}
+                  multiline
+                  textAlignVertical="top"
+                  autoFocus
+                  editable={!isSavingEdit}
+                  placeholder="Edit your memory..."
+                  placeholderTextColor={theme.colors.textTertiary}
+                />
+                <View style={s.editActions}>
+                  <Pressable
+                    style={s.editCancelButton}
+                    onPress={() => { setIsEditing(false); setEditText(text); }}
+                  >
+                    <Text style={s.editCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[s.editSaveButton, isSavingEdit && { opacity: 0.6 }]}
+                    onPress={handleSaveEdit}
+                    disabled={isSavingEdit}
+                  >
+                    {isSavingEdit
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text style={s.editSaveText}>Save changes</Text>
+                    }
+                  </Pressable>
                 </View>
               </View>
+            ) : (
+              <Text style={s.fullText}>{text}</Text>
+            )}
 
-              <View style={s.metaRow}>
-                <Text style={s.metaLabel}>Saved On</Text>
-                <Text style={s.metaValue}>{formatDateFull(memory.created_at)}</Text>
+            {/* Metadata */}
+            {!isEditing && (
+              <View style={s.metaContainer}>
+                <View style={s.metaRow}>
+                  <Text style={s.metaLabel}>Source Origin</Text>
+                  <View style={[s.sourceBadge, { backgroundColor: colors.bg }]}>
+                    <Feather name={getSourceIcon(source)} size={12} color={colors.text} />
+                    <Text style={[s.sourceText, { color: colors.text }]}>{source}</Text>
+                  </View>
+                </View>
+
+                <View style={s.metaRow}>
+                  <Text style={s.metaLabel}>Saved On</Text>
+                  <Text style={s.metaValue}>{formatDateFull(memory.created_at)}</Text>
+                </View>
+
+                <View style={[s.metaRow, { borderBottomWidth: 0 }]}>
+                  <Text style={s.metaLabel}>Retrievals</Text>
+                  <Text style={s.metaValue}>
+                    {retrievalCount === 1 ? 'Retrieved 1 time' : `Retrieved ${retrievalCount} times`}
+                  </Text>
+                </View>
               </View>
+            )}
 
-              <View style={s.metaRow}>
-                <Text style={s.metaLabel}>Retrievals</Text>
-                <Text style={s.metaValue}>
-                  {retrievalCount === 1 ? 'Retrieved 1 time' : `Retrieved ${retrievalCount} times`}
+            {/* Related Memories Panel */}
+            {!isEditing && (
+              <View style={s.relatedSection}>
+                <Text style={s.relatedTitle}>
+                  <Feather name="link-2" size={12} color={theme.colors.textSecondary} />
+                  {'  '}Related memories
                 </Text>
+
+                {loadingRelated ? (
+                  <View style={s.relatedLoading}>
+                    <ActivityIndicator size="small" color={theme.colors.primary} />
+                  </View>
+                ) : related.length > 0 ? (
+                  <View style={s.relatedList}>
+                    {related.map((item) => (
+                      <Pressable
+                        key={item.id}
+                        style={({ pressed }) => [s.relatedCard, pressed && { opacity: 0.7 }]}
+                        onPress={() => {
+                          // Navigate to related memory via chat pre-fill
+                          onClose();
+                          setTimeout(() => {
+                            navigation.navigate('Chat', {
+                              prefilledText: `Tell me about: "${item.snippet.substring(0, 60)}..."`,
+                            });
+                          }, 300);
+                        }}
+                      >
+                        <Text style={s.relatedSnippet} numberOfLines={2}>{item.snippet}</Text>
+                        <View style={s.relatedMeta}>
+                          <Feather name={getSourceIcon(item.source_label || 'upload')} size={11} color={theme.colors.textTertiary} />
+                          <Text style={s.relatedDate}>{formatDateShort(item.created_at)}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={s.relatedEmpty}>No related memories found yet.</Text>
+                )}
               </View>
-            </View>
+            )}
           </ScrollView>
 
           {/* Footer Actions */}
-          <View style={s.footer}>
-            <Pressable
-              onPress={handleAskAboutThis}
-              style={({ pressed }) => [s.primaryButton, pressed && s.buttonPressed]}
-            >
-              <Text style={s.primaryButtonText}>Ask about this</Text>
-              <Feather name="arrow-right" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
-            </Pressable>
+          {!isEditing && (
+            <View style={s.footer}>
+              <Pressable
+                onPress={handleAskAboutThis}
+                style={({ pressed }) => [s.primaryButton, pressed && s.buttonPressed]}
+              >
+                <Text style={s.primaryButtonText}>Ask about this</Text>
+                <Feather name="arrow-right" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
+              </Pressable>
 
-            <Pressable
-              onPress={confirmDelete}
-              style={({ pressed }) => [s.dangerButton, pressed && s.buttonPressed]}
-            >
-              <Feather name="trash-2" size={16} color={theme.colors.error} />
-              <Text style={s.dangerButtonText}>Delete memory</Text>
-            </Pressable>
-          </View>
+              <Pressable
+                onPress={confirmDelete}
+                style={({ pressed }) => [s.dangerButton, pressed && s.buttonPressed]}
+              >
+                <Feather name="trash-2" size={16} color={theme.colors.error} />
+                <Text style={s.dangerButtonText}>Delete memory</Text>
+              </Pressable>
+            </View>
+          )}
         </SafeAreaView>
       </View>
     </Modal>
@@ -192,7 +353,7 @@ const makeStyles = (theme) =>
       backgroundColor: theme.colors.surface,
       borderTopLeftRadius: theme.borderRadius.lg,
       borderTopRightRadius: theme.borderRadius.lg,
-      maxHeight: '80%',
+      maxHeight: '88%',
       ...theme.shadows.lg,
     },
     handleContainer: {
@@ -220,11 +381,21 @@ const makeStyles = (theme) =>
       fontFamily: theme.typography.fontFamilySemiBold,
       color: theme.colors.textPrimary,
     },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    editHeaderButton: {
+      padding: theme.spacing.xs,
+      backgroundColor: theme.colors.primaryLight,
+      borderRadius: theme.borderRadius.sm,
+    },
     closeButton: {
       padding: theme.spacing.xs,
     },
     scrollArea: {
-      maxHeight: 400,
+      maxHeight: 460,
     },
     scrollContent: {
       padding: theme.spacing.xl,
@@ -236,12 +407,60 @@ const makeStyles = (theme) =>
       color: theme.colors.textPrimary,
       marginBottom: theme.spacing.xl,
     },
+    // ── Edit Mode ──
+    editContainer: {
+      marginBottom: theme.spacing.md,
+    },
+    editInput: {
+      backgroundColor: theme.colors.background,
+      borderWidth: 1.5,
+      borderColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.md,
+      fontSize: theme.typography.md.fontSize,
+      lineHeight: 24,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+      padding: theme.spacing.md,
+      minHeight: 160,
+    },
+    editActions: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.md,
+    },
+    editCancelButton: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.borderRadius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    editCancelText: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.textSecondary,
+    },
+    editSaveButton: {
+      flex: 2,
+      alignItems: 'center',
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.borderRadius.md,
+      backgroundColor: theme.colors.primary,
+    },
+    editSaveText: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: '#FFFFFF',
+    },
+    // ── Metadata ──
     metaContainer: {
       backgroundColor: theme.colors.background,
       borderRadius: theme.borderRadius.md,
       padding: theme.spacing.md,
       borderWidth: 1,
       borderColor: theme.colors.border,
+      marginBottom: theme.spacing.xl,
     },
     metaRow: {
       flexDirection: 'row',
@@ -274,6 +493,58 @@ const makeStyles = (theme) =>
       marginLeft: 4,
       textTransform: 'capitalize',
     },
+    // ── Related Memories ──
+    relatedSection: {
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+      paddingTop: theme.spacing.lg,
+    },
+    relatedTitle: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textSecondary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+      marginBottom: theme.spacing.md,
+    },
+    relatedLoading: {
+      paddingVertical: theme.spacing.md,
+      alignItems: 'center',
+    },
+    relatedList: {
+      gap: theme.spacing.sm,
+    },
+    relatedCard: {
+      backgroundColor: theme.colors.background,
+      borderRadius: theme.borderRadius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: theme.spacing.md,
+    },
+    relatedSnippet: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+      lineHeight: 20,
+      marginBottom: theme.spacing.xs,
+    },
+    relatedMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    relatedDate: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textTertiary,
+    },
+    relatedEmpty: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textTertiary,
+      fontStyle: 'italic',
+    },
+    // ── Footer ──
     footer: {
       padding: theme.spacing.xl,
       borderTopWidth: 1,

@@ -13,6 +13,7 @@ const logger = require('../utils/logger');
 const multer = require('multer');
 const { openai } = require('../config/openai');
 const { toFile } = require('openai');
+const { getModel } = require('../config/gemini');
 
 const router = express.Router();
 
@@ -90,10 +91,42 @@ router.post('/', auth, uploadLimiter, async (req, res, next) => {
       'Upload ingestion completed'
     );
 
+    // ── AI Summary + Action Items (non-blocking, best-effort) ──
+    let summary = [];
+    let actionItems = [];
+    try {
+      const truncated = text.trim().substring(0, 6000); // cap context to avoid token bloat
+      const model = getModel();
+      const summaryPrompt = `You are a concise note analyser. Given the text below, return a JSON object with exactly two fields:
+1. "summary": an array of 2-5 short bullet strings capturing the key facts/decisions.
+2. "actionItems": an array of strings for any clear action items or tasks mentioned. Empty array if none.
+
+Return ONLY the JSON object, no markdown, no explanation.
+
+TEXT:
+${truncated}`;
+
+      const summaryResult = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: summaryPrompt }] }],
+        generationConfig: { maxOutputTokens: 500, temperature: 0.1 },
+      });
+
+      const raw = summaryResult.response.text().trim()
+        .replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(raw);
+      summary = Array.isArray(parsed.summary) ? parsed.summary : [];
+      actionItems = Array.isArray(parsed.actionItems) ? parsed.actionItems : [];
+    } catch (summaryErr) {
+      // Summary is best-effort — never block the response
+      logger.warn({ err: summaryErr.message }, 'AI summary generation failed (non-fatal)');
+    }
+
     return res.status(200).json({
       message: `Saved ${result.stored} memories.`,
       stored: result.stored,
       skipped: result.skipped,
+      summary,
+      actionItems,
     });
   } catch (err) {
     next(err);
