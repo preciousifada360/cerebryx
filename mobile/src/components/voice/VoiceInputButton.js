@@ -12,12 +12,11 @@ import Animated, {
   useAnimatedStyle,
   withRepeat,
   withTiming,
-  withSequence,
 } from 'react-native-reanimated';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import useVoice from '../../hooks/useVoice';
-import theme from '../../config/theme';
+import useTheme from '../../hooks/useTheme';
 
 /**
  * VoiceInputButton
@@ -35,6 +34,7 @@ import theme from '../../config/theme';
  * @param {object} style - Custom styling overrides
  */
 export default function VoiceInputButton({ onTranscript, iconOnly = false, style }) {
+  const { theme } = useTheme();
   const {
     isRecording,
     isTranscribing,
@@ -53,7 +53,7 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
     if (isRecording) {
       pulseScale.value = withRepeat(
         withTiming(1.6, { duration: 1000 }),
-        -1, // Infinite loops
+        -1,
         false
       );
       pulseOpacity.value = withRepeat(
@@ -97,7 +97,6 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
     if (text) {
       triggerHaptic('success');
     } else {
-      // Trigger error haptic if error occurred
       triggerHaptic('error');
     }
   };
@@ -108,13 +107,14 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
     opacity: pulseOpacity.value,
   }));
 
+  const s = makeStyles(theme);
+
   // Render inline circle mode (e.g. inside ChatInput.js)
   if (iconOnly) {
     return (
-      <View style={[styles.inlineContainer, style]}>
-        {/* Pulsing ring background */}
+      <View style={[s.inlineContainer, style]}>
         {isRecording && (
-          <Animated.View style={[styles.inlinePulse, pulseStyle]} />
+          <Animated.View style={[s.inlinePulse, pulseStyle]} />
         )}
 
         <TouchableOpacity
@@ -123,10 +123,10 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
           onPressOut={handlePressOut}
           disabled={isTranscribing}
           style={[
-            styles.inlineButton,
-            isRecording && styles.inlineButtonActive,
-            isTranscribing && styles.inlineButtonTranscribing,
-            error && styles.inlineButtonError,
+            s.inlineButton,
+            isRecording && s.inlineButtonActive,
+            isTranscribing && s.inlineButtonTranscribing,
+            error && s.inlineButtonError,
           ]}
         >
           {isTranscribing ? (
@@ -151,11 +151,10 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
 
   // Render full button mode (e.g. inside UploadScreen.js)
   return (
-    <View style={[styles.blockContainer, style]}>
-      {/* Outer Pulse effect wrapper */}
-      <View style={styles.micWrapper}>
+    <View style={[s.blockContainer, style]}>
+      <View style={s.micWrapper}>
         {isRecording && (
-          <Animated.View style={[styles.blockPulse, pulseStyle]} />
+          <Animated.View style={[s.blockPulse, pulseStyle]} />
         )}
 
         <TouchableOpacity
@@ -164,10 +163,10 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
           onPressOut={handlePressOut}
           disabled={isTranscribing}
           style={[
-            styles.blockButton,
-            isRecording && styles.blockButtonActive,
-            isTranscribing && styles.blockButtonTranscribing,
-            error && styles.blockButtonError,
+            s.blockButton,
+            isRecording && s.blockButtonActive,
+            isTranscribing && s.blockButtonTranscribing,
+            error && s.blockButtonError,
           ]}
         >
           {isTranscribing ? (
@@ -183,129 +182,130 @@ export default function VoiceInputButton({ onTranscript, iconOnly = false, style
       </View>
 
       {/* Label and Status */}
-      <View style={styles.statusWrapper}>
+      <View style={s.statusWrapper}>
         {isRecording && (
-          <Text style={styles.statusTextRecording}>Recording memory...</Text>
+          <Text style={s.statusTextRecording}>Recording memory...</Text>
         )}
         {isTranscribing && (
-          <Text style={styles.statusTextTranscribing}>Transcribing audio...</Text>
+          <Text style={s.statusTextTranscribing}>Transcribing audio...</Text>
         )}
         {error && (
-          <Text style={styles.statusTextError}>{error}</Text>
+          <Text style={s.statusTextError}>{error}</Text>
         )}
         {!isRecording && !isTranscribing && !error && (
-          <Text style={styles.statusTextIdle}>Hold to dictate note</Text>
+          <Text style={s.statusTextIdle}>Hold to dictate note</Text>
         )}
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  // ─── Inline Circle Styles (ChatInput) ───
-  inlineContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 38,
-    height: 38,
-  },
-  inlineButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  inlineButtonActive: {
-    backgroundColor: theme.colors.error,
-    borderColor: theme.colors.error,
-  },
-  inlineButtonTranscribing: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
-  },
-  inlineButtonError: {
-    borderColor: theme.colors.error,
-    backgroundColor: theme.colors.errorLight,
-  },
-  inlinePulse: {
-    position: 'absolute',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.error,
-    zIndex: -1,
-  },
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    // ─── Inline Circle Styles (ChatInput) ───
+    inlineContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 38,
+      height: 38,
+    },
+    inlineButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    inlineButtonActive: {
+      backgroundColor: theme.colors.error,
+      borderColor: theme.colors.error,
+    },
+    inlineButtonTranscribing: {
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.border,
+    },
+    inlineButtonError: {
+      borderColor: theme.colors.error,
+      backgroundColor: theme.colors.errorLight,
+    },
+    inlinePulse: {
+      position: 'absolute',
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.error,
+      zIndex: -1,
+    },
 
-  // ─── Block Styles (UploadScreen) ───
-  blockContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.md,
-    marginVertical: theme.spacing.sm,
-    ...theme.shadows.sm,
-  },
-  micWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    marginRight: theme.spacing.md,
-  },
-  blockButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  blockButtonActive: {
-    backgroundColor: theme.colors.error,
-  },
-  blockButtonTranscribing: {
-    backgroundColor: theme.colors.textTertiary,
-  },
-  blockButtonError: {
-    backgroundColor: theme.colors.error,
-  },
-  blockPulse: {
-    position: 'absolute',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.error,
-    zIndex: -1,
-  },
-  statusWrapper: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  statusTextIdle: {
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.typography.medium,
-  },
-  statusTextRecording: {
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.error,
-    fontWeight: theme.typography.semiBold,
-  },
-  statusTextTranscribing: {
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.primary,
-    fontWeight: theme.typography.semiBold,
-  },
-  statusTextError: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.error,
-    fontWeight: theme.typography.medium,
-  },
-});
+    // ─── Block Styles (UploadScreen) ───
+    blockContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.md,
+      padding: theme.spacing.md,
+      marginVertical: theme.spacing.sm,
+      ...theme.shadows.sm,
+    },
+    micWrapper: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 48,
+      height: 48,
+      marginRight: theme.spacing.md,
+    },
+    blockButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    blockButtonActive: {
+      backgroundColor: theme.colors.error,
+    },
+    blockButtonTranscribing: {
+      backgroundColor: theme.colors.textTertiary,
+    },
+    blockButtonError: {
+      backgroundColor: theme.colors.error,
+    },
+    blockPulse: {
+      position: 'absolute',
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: theme.colors.error,
+      zIndex: -1,
+    },
+    statusWrapper: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    statusTextIdle: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.textSecondary,
+    },
+    statusTextRecording: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.error,
+    },
+    statusTextTranscribing: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.primary,
+    },
+    statusTextError: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.error,
+    },
+  });

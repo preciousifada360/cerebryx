@@ -42,6 +42,56 @@ router.get('/', auth, async (req, res, next) => {
   }
 });
 
+/**
+ * GET /memories/search?q=keyword&source=voice
+ * Full-text keyword search across user's memory chunks.
+ * Supports optional source_label filter.
+ *
+ * Returns: { memories: Array, total: number }
+ */
+router.get('/search', auth, async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+    const { q, source } = req.query;
+
+    if (!q || typeof q !== 'string' || q.trim().length === 0) {
+      return res.status(400).json({ error: 'Search query "q" is required.' });
+    }
+
+    const searchTerm = q.trim();
+    if (searchTerm.length < 2) {
+      return res.status(400).json({ error: 'Search query must be at least 2 characters.' });
+    }
+
+    let query = supabase
+      .from('embeddings')
+      .select('id, chunk_text, created_at, retrieval_count, source_label', { count: 'exact' })
+      .eq('user_id', userId)
+      .ilike('chunk_text', `%${searchTerm}%`)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    // Optional source filter
+    if (source && typeof source === 'string' && source.trim().length > 0) {
+      query = query.eq('source_label', source.trim().toLowerCase());
+    }
+
+    const { data: memories, error, count } = await query;
+
+    if (error) {
+      logger.error({ err: error.message, userId, searchTerm }, 'Database error searching memories');
+      return res.status(500).json({ error: 'Database error searching memories.' });
+    }
+
+    return res.status(200).json({
+      memories: memories || [],
+      total: count !== null ? count : (memories ? memories.length : 0),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

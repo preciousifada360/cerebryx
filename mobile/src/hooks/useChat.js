@@ -1,18 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import api from '../config/api';
+import api, { getBaseUrl } from '../config/api';
 import { getAccessToken } from '../utils/storage';
-
-const getBaseUrl = () => {
-  if (process.env.EXPO_PUBLIC_API_BASE_URL) {
-    return process.env.EXPO_PUBLIC_API_BASE_URL;
-  }
-  if (__DEV__) {
-    return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
-  }
-  return 'https://cerebryx-backend.onrender.com';
-};
 
 /**
  * Custom hook to manage chat interaction, historical loading,

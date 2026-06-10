@@ -1,21 +1,27 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { StyleSheet, View, Text, Dimensions } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
+  withRepeat,
   Easing,
 } from 'react-native-reanimated';
-import theme from '../../config/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import useTheme from '../../hooks/useTheme';
 import SourcesAccordion from './SourcesAccordion';
 
+const SCREEN_WIDTH = Dimensions.get('window').width;
+
 /**
- * Animated Chat message bubble wrapper.
- * User messages align right (brand primary), assistant aligns left (surface light).
- * Animates into viewport using Reanimated opacity and spring translates on mount.
+ * Premium chat message bubble.
+ * User: violet gradient bubble, right aligned, sharp top-right corner.
+ * AI: surface bubble with "C" avatar, left aligned, sharp top-left corner.
+ * Mount entrance animation + optional streaming cursor.
  */
 export default function MessageBubble({ message, onSelectSource }) {
-  const { role, content, sources, timestamp } = message;
+  const { theme } = useTheme();
+  const { role, content, sources, timestamp, isStreaming } = message;
   const isUser = role === 'user';
 
   const opacity = useSharedValue(message.isNew ? 0 : 1);
@@ -23,119 +29,170 @@ export default function MessageBubble({ message, onSelectSource }) {
 
   useEffect(() => {
     if (message.isNew) {
-      opacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) });
-      translateY.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.quad) });
+      opacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+      translateY.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
     }
   }, [message.isNew]);
 
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      opacity: opacity.value,
-      transform: [{ translateY: translateY.value }],
-    };
-  });
+  const containerStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  // Blinking streaming cursor
+  const cursorOpacity = useSharedValue(1);
+  useEffect(() => {
+    if (isStreaming) {
+      cursorOpacity.value = withRepeat(withTiming(0, { duration: 530 }), -1, true);
+    } else {
+      cursorOpacity.value = 1;
+    }
+  }, [isStreaming]);
+
+  const cursorStyle = useAnimatedStyle(() => ({ opacity: cursorOpacity.value }));
 
   const formatTime = (date) => {
     if (!date) return '';
     try {
       const d = typeof date === 'string' ? new Date(date) : date;
-      return d.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
+      return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     } catch (_) {
       return '';
     }
   };
 
+  const styles = makeStyles(theme);
+
   return (
-    <Animated.View
-      style={[
-        styles.container,
-        isUser ? styles.userContainer : styles.assistantContainer,
-        animatedStyle,
-      ]}
-    >
-      <View
-        style={[
-          styles.bubble,
-          isUser ? styles.userBubble : styles.assistantBubble,
-          message.isError && styles.errorBubble,
-        ]}
-      >
-        <Text style={[styles.text, isUser ? styles.userText : styles.assistantText]}>
-          {content || '...'}
-        </Text>
-      </View>
-
-      <Text style={[styles.timestamp, isUser ? styles.userTimestamp : styles.assistantTimestamp]}>
-        {formatTime(timestamp)}
-      </Text>
-
-      {!isUser && sources && sources.length > 0 && (
-        <SourcesAccordion sources={sources} onSelectSource={onSelectSource} />
+    <Animated.View style={[styles.row, isUser ? styles.rowUser : styles.rowAI, containerStyle]}>
+      {!isUser && (
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>C</Text>
+        </View>
       )}
+
+      <View style={styles.bubbleColumn}>
+        {isUser ? (
+          <LinearGradient
+            colors={[theme.colors.primary, theme.colors.primaryDark]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.bubble, styles.userBubble]}
+          >
+            <Text style={[styles.text, styles.userText]}>{content || ''}</Text>
+          </LinearGradient>
+        ) : (
+          <View style={[styles.bubble, styles.aiBubble, message.isError && styles.errorBubble]}>
+            <Text style={styles.aiTextRow}>
+              <Text style={[styles.text, styles.aiText]}>{content || ''}</Text>
+            </Text>
+            {isStreaming ? <Animated.View style={[styles.cursor, cursorStyle]} /> : null}
+          </View>
+        )}
+
+        <Text style={[styles.timestamp, isUser ? styles.tsUser : styles.tsAI]}>
+          {formatTime(timestamp)}
+        </Text>
+
+        {!isUser && sources && sources.length > 0 && (
+          <SourcesAccordion sources={sources} onSelectSource={onSelectSource} />
+        )}
+      </View>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: theme.spacing.xs,
-    maxWidth: '80%',
-    paddingHorizontal: theme.spacing.md,
-  },
-  userContainer: {
-    alignSelf: 'flex-end',
-  },
-  assistantContainer: {
-    alignSelf: 'flex-start',
-  },
-  bubble: {
-    borderRadius: theme.borderRadius.lg,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    shadowColor: theme.colors.textPrimary,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  userBubble: {
-    backgroundColor: theme.components.chatBubble.user.background,
-    borderTopRightRadius: theme.components.chatBubble.user.borderTopRightRadius,
-  },
-  assistantBubble: {
-    backgroundColor: theme.components.chatBubble.assistant.background,
-    borderTopLeftRadius: theme.components.chatBubble.assistant.borderTopLeftRadius,
-  },
-  errorBubble: {
-    backgroundColor: theme.colors.errorLight,
-    borderWidth: 1,
-    borderColor: theme.colors.error,
-  },
-  text: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-  },
-  userText: {
-    color: theme.components.chatBubble.user.text,
-  },
-  assistantText: {
-    color: theme.components.chatBubble.assistant.text,
-  },
-  timestamp: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textTertiary,
-    marginTop: theme.spacing.xs,
-  },
-  userTimestamp: {
-    alignSelf: 'flex-end',
-    marginRight: theme.spacing.xs,
-  },
-  assistantTimestamp: {
-    alignSelf: 'flex-start',
-    marginLeft: theme.spacing.xs,
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      marginBottom: 4,
+      marginHorizontal: 16,
+      maxWidth: SCREEN_WIDTH * 0.86,
+    },
+    rowUser: {
+      alignSelf: 'flex-end',
+      justifyContent: 'flex-end',
+    },
+    rowAI: {
+      alignSelf: 'flex-start',
+    },
+    bubbleColumn: {
+      flexShrink: 1,
+    },
+    avatar: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 8,
+      marginTop: 2,
+    },
+    avatarText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    bubble: {
+      maxWidth: SCREEN_WIDTH * 0.8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 20,
+    },
+    userBubble: {
+      borderTopRightRadius: 4,
+      alignSelf: 'flex-end',
+      shadowColor: theme.colors.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    aiBubble: {
+      backgroundColor: theme.colors.surface,
+      borderWidth: 0.5,
+      borderColor: theme.colors.border,
+      borderTopLeftRadius: 4,
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+    },
+    errorBubble: {
+      backgroundColor: theme.colors.errorLight,
+      borderColor: '#FF6B6B',
+    },
+    text: {
+      fontSize: 15,
+      lineHeight: 22,
+    },
+    userText: {
+      color: '#FFFFFF',
+    },
+    aiText: {
+      color: theme.colors.textPrimary,
+    },
+    aiTextRow: {
+      flexShrink: 1,
+    },
+    cursor: {
+      width: 2,
+      height: 16,
+      backgroundColor: theme.colors.primary,
+      marginLeft: 2,
+      marginBottom: 2,
+    },
+    timestamp: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: theme.colors.textTertiary,
+      marginTop: 2,
+    },
+    tsUser: {
+      alignSelf: 'flex-end',
+    },
+    tsAI: {
+      alignSelf: 'flex-start',
+    },
+  });

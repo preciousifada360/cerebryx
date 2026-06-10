@@ -5,35 +5,39 @@ import {
   Text,
   ActivityIndicator,
 } from 'react-native';
-import theme from '../../config/theme';
+import useTheme from '../../hooks/useTheme';
 
 /**
  * Centered ActivityIndicator loading spinner with an optional status message.
  * Conformant to brand color visual design tokens.
  */
 export default function LoadingSpinner({ message }) {
+  const { theme } = useTheme();
+  const s = makeStyles(theme);
+
   return (
-    <View style={styles.container}>
+    <View style={s.container}>
       <ActivityIndicator size="large" color={theme.colors.primary} />
-      {message && <Text style={styles.message}>{message}</Text>}
+      {message && <Text style={s.message}>{message}</Text>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing.xl,
-  },
-  message: {
-    marginTop: theme.spacing.md,
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-    fontWeight: theme.typography.medium,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: theme.colors.background,
+      padding: theme.spacing.xl,
+    },
+    message: {
+      marginTop: theme.spacing.md,
+      fontSize: theme.typography.md.fontSize,
+      lineHeight: theme.typography.md.lineHeight,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
+  });

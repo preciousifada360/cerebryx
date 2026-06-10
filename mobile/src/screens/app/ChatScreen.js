@@ -9,15 +9,15 @@ import {
   SafeAreaView,
   ActivityIndicator,
 } from 'react-native';
-
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
+  withSpring,
+  FadeInUp,
 } from 'react-native-reanimated';
-import theme from '../../config/theme';
+import useTheme from '../../hooks/useTheme';
 import useChat from '../../hooks/useChat';
 import MessageBubble from '../../components/chat/MessageBubble';
 import TypingIndicator from '../../components/chat/TypingIndicator';
@@ -25,14 +25,15 @@ import ChatInput from '../../components/chat/ChatInput';
 import EmptyState from '../../components/ui/EmptyState';
 
 /**
- * Premium ChatScreen delivering word-by-word grounding and citations.
- * Automatically loads history, binds keyboard avoiders, and manages empty state layouts.
+ * Premium ChatScreen — branded header with glowing dot, animated offline banner,
+ * inverted message list, streaming + sources support.
  */
 export default function ChatScreen() {
+  const { theme } = useTheme();
   const route = useRoute();
   const navigation = useNavigation();
   const flatListRef = useRef(null);
-  
+
   const {
     messages,
     isStreaming,
@@ -45,57 +46,21 @@ export default function ChatScreen() {
     isOffline,
   } = useChat();
 
-  // Load message logs on mount
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
 
-  // Offline banner slide-down timing and layout styles
+  // Offline banner slide-in/out
   const bannerProgress = useSharedValue(0);
-
   useEffect(() => {
-    bannerProgress.value = withTiming(isOffline ? 1 : 0, { duration: 200 });
+    bannerProgress.value = withSpring(isOffline ? 1 : 0, { stiffness: 200, damping: 22 });
   }, [isOffline]);
 
-  const animatedBannerStyle = useAnimatedStyle(() => {
-    return {
-      height: bannerProgress.value * 36,
-      opacity: bannerProgress.value,
-      overflow: 'hidden',
-    };
-  });
-
-  // Connection recovery Toast animation timing
-  const prevOfflineRef = useRef(false);
-  const [showOnlineToast, setShowOnlineToast] = React.useState(false);
-  const toastProgress = useSharedValue(0);
-
-  useEffect(() => {
-    if (prevOfflineRef.current && !isOffline) {
-      setShowOnlineToast(true);
-      const timer = setTimeout(() => {
-        setShowOnlineToast(false);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-    prevOfflineRef.current = isOffline;
-  }, [isOffline]);
-
-  useEffect(() => {
-    toastProgress.value = withTiming(showOnlineToast ? 1 : 0, { duration: 250 });
-  }, [showOnlineToast]);
-
-  const animatedToastStyle = useAnimatedStyle(() => {
-    return {
-      opacity: toastProgress.value,
-      transform: [
-        { translateY: (1 - toastProgress.value) * 20 }
-      ],
-    };
-  });
-
-  // Focus trigger via navigation params (e.g. from Quick Ask or dashboard redirects)
-  const shouldFocusInput = route.params?.focusInput || false;
+  const animatedBannerStyle = useAnimatedStyle(() => ({
+    height: bannerProgress.value * 40,
+    opacity: bannerProgress.value,
+    overflow: 'hidden',
+  }));
 
   useEffect(() => {
     if (route.params?.prefilledText) {
@@ -104,48 +69,49 @@ export default function ChatScreen() {
     }
   }, [route.params?.prefilledText, setInputText, navigation]);
 
-  const handleSelectSource = (snippet) => {
-    // Populate the search input with the tapped citation's snippet
-    setInputText(snippet);
-  };
+  const shouldFocusInput = route.params?.focusInput || false;
 
-  const renderItem = ({ item }) => {
-    // If assistant message is optimistic during SSE initialization, show typing loader bubble
+  const handleSelectSource = (snippet) => setInputText(snippet);
+
+  const renderItem = ({ item, index }) => {
     if (item.role === 'assistant' && item.isStreaming && !item.content) {
       return <TypingIndicator />;
     }
     return (
-      <MessageBubble
-        message={item}
-        onSelectSource={handleSelectSource}
-      />
+      <Animated.View entering={FadeInUp.delay(index < 5 ? index * 40 : 0).duration(300)}>
+        <MessageBubble message={item} onSelectSource={handleSelectSource} />
+      </Animated.View>
     );
   };
+
+  const styles = makeStyles(theme);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-        style={styles.keyboardContainer}
+        style={styles.flex}
       >
-        {/* Simple Header Bar */}
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Cerebryx Brain</Text>
-          <Text style={styles.headerSubtitle}>Grounded personal memory assistant</Text>
+          <View style={styles.headerTitleRow}>
+            <View style={styles.glowDot} />
+            <Text style={styles.headerTitle}>Cerebryx</Text>
+          </View>
         </View>
 
-        {/* Offline Warning Banner */}
+        {/* Offline banner */}
         <Animated.View style={[styles.offlineBanner, animatedBannerStyle]}>
-          <Text style={styles.offlineText}>You're offline — reconnect to send messages</Text>
+          <Feather name="wifi-off" size={14} color="#FF6B6B" style={{ marginRight: 6 }} />
+          <Text style={styles.offlineText}>You're offline</Text>
         </Animated.View>
 
-        {/* Messaging Area */}
-        <View style={styles.listContainer}>
+        {/* Messages */}
+        <View style={styles.flex}>
           {isLoading && messages.length === 0 ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={theme.colors.primary} />
-              <Text style={styles.loadingText}>Synthesizing your memories...</Text>
             </View>
           ) : messages.length === 0 ? (
             <EmptyState
@@ -168,25 +134,13 @@ export default function ChatScreen() {
           )}
         </View>
 
-        {/* Floating Back Online Toast */}
-        {showOnlineToast && (
-          <Animated.View style={[styles.toastContainer, animatedToastStyle]}>
-            <View style={styles.toast}>
-              <Feather name="check-circle" size={16} color="#FFFFFF" style={styles.toastIcon} />
-              <Text style={styles.toastText}>Back online</Text>
-            </View>
-          </Animated.View>
-        )}
-
-        {/* Warning Indicator */}
-        {error && (
+        {error ? (
           <View style={styles.errorBanner}>
-            <Feather name="alert-circle" size={16} color={theme.colors.error} style={styles.errorIcon} />
+            <Feather name="alert-circle" size={16} color="#FF6B6B" style={{ marginRight: 8 }} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
-        )}
+        ) : null}
 
-        {/* Input Bar */}
         <ChatInput
           onSend={sendMessage}
           isStreaming={isStreaming}
@@ -200,130 +154,79 @@ export default function ChatScreen() {
   );
 }
 
-// Local EmptyState function removed in favour of global reusable EmptyState component
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  keyboardContainer: {
-    flex: 1,
-  },
-  header: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderBottomWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  headerTitle: {
-    fontSize: theme.typography.lg.fontSize,
-    fontWeight: theme.typography.bold,
-    color: theme.colors.textPrimary,
-  },
-  headerSubtitle: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  listContainer: {
-    flex: 1,
-  },
-  listContent: {
-    paddingVertical: theme.spacing.md,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: theme.spacing.sm,
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.typography.medium,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.errorLight,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    borderTopWidth: 1,
-    borderColor: theme.colors.error,
-  },
-  errorIcon: {
-    marginRight: theme.spacing.sm,
-  },
-  errorText: {
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.error,
-    fontWeight: theme.typography.medium,
-    flex: 1,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.xxl,
-  },
-  emptyIconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
-  },
-  emptyTitle: {
-    fontSize: theme.typography.lg.fontSize,
-    fontWeight: theme.typography.bold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.sm,
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontSize: theme.typography.sm.fontSize,
-    lineHeight: 20,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-  },
-  offlineBanner: {
-    backgroundColor: theme.colors.warning,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: '100%',
-  },
-  offlineText: {
-    color: '#FFFFFF',
-    fontSize: theme.typography.sm.fontSize,
-    fontWeight: theme.typography.medium,
-  },
-  toastContainer: {
-    position: 'absolute',
-    bottom: 80,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 999,
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.success,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.borderRadius.full,
-    ...theme.shadows.md,
-  },
-  toastIcon: {
-    marginRight: theme.spacing.sm,
-  },
-  toastText: {
-    color: '#FFFFFF',
-    fontSize: theme.typography.sm.fontSize,
-    fontWeight: theme.typography.medium,
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    header: {
+      height: 56,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.border,
+      backgroundColor: theme.colors.background,
+    },
+    headerTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    glowDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.accent,
+      marginRight: 8,
+      shadowColor: theme.colors.accent,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.9,
+      shadowRadius: 6,
+      elevation: 6,
+    },
+    headerTitle: {
+      fontSize: 17,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textPrimary,
+    },
+    offlineBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: `${theme.colors.error}15`,
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.error,
+    },
+    offlineText: {
+      fontSize: 12,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.error,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    listContent: {
+      paddingVertical: 12,
+    },
+    errorBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.errorLight,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.error,
+    },
+    errorText: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.error,
+      flex: 1,
+    },
+  });

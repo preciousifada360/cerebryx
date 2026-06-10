@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1B2B4B"
+      "backgroundColor": "#0F0F12"
     },
     "ios": {
       "bundleIdentifier": "com.cerebryx.app",
@@ -21,7 +21,7 @@
       "package": "com.cerebryx.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1B2B4B"
+        "backgroundColor": "#0F0F12"
       },
       "permissions": [
         "RECORD_AUDIO",
@@ -50,7 +50,9 @@
             "excludedActivityTypes": []
           }
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-font"
     ],
     "extra": {
       "eas": {

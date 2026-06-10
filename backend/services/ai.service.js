@@ -11,7 +11,7 @@ const { withRetry } = require('../utils/retry');
 const logger = require('../utils/logger');
 
 // ─── AI Generation Constraints ──────────────────────────────────
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite-preview';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 const MAX_OUTPUT_TOKENS = parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS, 10) || 1000;
 
 // System Instructions — CLAUDE-05 hardened prompt with strict grounding

@@ -122,6 +122,7 @@ export function AuthProvider({ children }) {
       setOnboardingCompleteState(true);
     } catch (error) {
       console.error('Failed to save onboarding completion state:', error);
+      throw error; // Re-throw so callers (SeedBrainScreen) can show error UI
     }
   };
 

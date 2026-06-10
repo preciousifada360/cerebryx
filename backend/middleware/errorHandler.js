@@ -28,7 +28,13 @@ function errorHandler(err, req, res, next) {
     code = 'DATABASE_ERROR';
     message = 'Database error';
   }
-  // 4. Unknown internal server errors mapping
+  // 4. External API errors (OpenAI, Gemini) — show actionable message
+  else if (err.message && (err.message.includes('429') || err.message.includes('quota') || err.message.includes('rate limit'))) {
+    statusCode = 503;
+    code = 'SERVICE_UNAVAILABLE';
+    message = 'AI service temporarily unavailable. Please try again later.';
+  }
+  // 5. Unknown internal server errors mapping
   else if (statusCode === 500) {
     code = 'SERVER_ERROR';
     message = 'Something went wrong';

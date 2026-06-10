@@ -46,18 +46,23 @@ router.post('/chat', auth, chatRateLimiter, async (req, res, next) => {
     const responsePayload = await generateResponseStream(req.user.userId, trimmedMessage, res);
 
     // 3. Save assistant reply to Supabase with retrieved JSONB sources
+    // Note: Response is already sent via SSE stream — do NOT call next() on error here
     if (responsePayload && responsePayload.message) {
-      const { error: assistantInsertError } = await supabase
-        .from('messages')
-        .insert({
-          user_id: req.user.userId,
-          role: 'assistant',
-          content: responsePayload.message,
-          sources: responsePayload.sources, // store array directly (supabase handles automatically)
-        });
+      try {
+        const { error: assistantInsertError } = await supabase
+          .from('messages')
+          .insert({
+            user_id: req.user.userId,
+            role: 'assistant',
+            content: responsePayload.message,
+            sources: responsePayload.sources,
+          });
 
-      if (assistantInsertError) {
-        logger.error({ err: assistantInsertError.message }, 'Database error saving assistant message');
+        if (assistantInsertError) {
+          logger.error({ err: assistantInsertError.message }, 'Database error saving assistant message');
+        }
+      } catch (dbErr) {
+        logger.error({ err: dbErr.message }, 'Failed to persist assistant message after stream');
       }
     }
   } catch (err) {

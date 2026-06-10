@@ -6,16 +6,17 @@
  * Nothing in any screen or component should hardcode a visual value.
  *
  * Design direction: Calm, intelligent, personal.
- * Think Notion meets Arc browser — NOT generic tech blue.
+ * Iris-violet brand (#6C5CE7) with a mint-green accent (#A8E6CF).
+ * Think Notion + Linear + Arc — premium, considered, deliberate.
  */
 
 // ─── Light Theme Colors ─────────────────────────────────────
 const lightColors = {
   // Brand
-  primary: '#2D3A8C',
-  primaryDark: '#1E2861',
-  primaryLight: '#E8EAFE',
-  accent: '#C47D2B',
+  primary: '#6C5CE7',
+  primaryDark: '#4E3CC7',
+  primaryLight: '#EEECFD',
+  accent: '#A8E6CF',
 
   // Backgrounds
   background: '#FAFAF8',
@@ -32,64 +33,69 @@ const lightColors = {
   borderStrong: '#C8C8D8',
 
   // Semantic
-  error: '#C0392B',
-  errorLight: '#FEECEB',
-  success: '#1E7E34',
-  successLight: '#EBF7EE',
+  error: '#FF6B6B',
+  errorLight: '#FFECEC',
+  success: '#A8E6CF',
+  successLight: '#ECFBF4',
   warning: '#B45309',
   warningLight: '#FEF3C7',
-  info: '#0C447C',
-  infoLight: '#E6F1FB',
+  info: '#6C5CE7',
+  infoLight: '#EEECFD',
 
   // AI-specific
-  aiBubble: '#F0F0F8',
-  userBubble: '#2D3A8C',
+  aiBubble: '#FFFFFF',
+  userBubble: '#6C5CE7',
 
   // Tab bar
-  tabActive: '#2D3A8C',
+  tabActive: '#6C5CE7',
   tabInactive: '#9A9AAE',
   tabBackground: '#FFFFFF',
 };
 
 // ─── Dark Theme Color Overrides ─────────────────────────────
 const darkColorOverrides = {
-  primary: '#5B6FD4',
-  primaryDark: '#4558C0',
-  primaryLight: '#1E2348',
+  primary: '#6C5CE7',
+  primaryDark: '#4E3CC7',
+  primaryLight: '#1E1B33',
 
   background: '#0F0F12',
-  surface: '#1A1A1F',
-  surfaceElevated: '#252529',
+  surface: '#1A1A22',
+  surfaceElevated: '#242430',
 
-  textPrimary: '#F0F0F2',
-  textSecondary: '#A0A0A8',
-  textTertiary: '#606068',
+  textPrimary: '#EEEEF5',
+  textSecondary: '#9090A8',
+  textTertiary: '#606078',
 
-  border: '#2A2A30',
-  borderStrong: '#404048',
+  border: '#2A2A38',
+  borderStrong: '#3A3A4A',
 
-  error: '#E74C3C',
-  errorLight: '#2D1515',
-  success: '#27AE60',
-  successLight: '#152D1E',
+  error: '#FF6B6B',
+  errorLight: '#2D1717',
+  success: '#A8E6CF',
+  successLight: '#152D24',
   warning: '#E67E22',
   warningLight: '#2D1F0A',
-  info: '#3498DB',
-  infoLight: '#0F2035',
+  info: '#6C5CE7',
+  infoLight: '#1E1B33',
 
-  aiBubble: '#1E1E2A',
-  userBubble: '#2D3A8C', // Same as light — recognisable brand color
+  aiBubble: '#1A1A22',
+  userBubble: '#6C5CE7',
 
-  tabActive: '#5B6FD4',
+  tabActive: '#6C5CE7',
   tabInactive: '#606078',
   tabBackground: '#1A1A22',
 
-  // Keep accent the same — warm and works on dark
-  accent: '#C47D2B',
+  accent: '#A8E6CF',
 };
 
 // ─── Typography Scale ───────────────────────────────────────
 const typography = {
+  // Font families (loaded via expo-font in App.js)
+  fontFamily: 'Inter_400Regular',
+  fontFamilyMedium: 'Inter_500Medium',
+  fontFamilySemiBold: 'Inter_600SemiBold',
+  fontFamilyBold: 'Inter_700Bold',
+
   // Sizes (in points/px)
   xs: { fontSize: 11, lineHeight: 16 },
   sm: { fontSize: 13, lineHeight: 18 },
@@ -100,15 +106,12 @@ const typography = {
   display: { fontSize: 28, lineHeight: 36 },
   hero: { fontSize: 34, lineHeight: 42 },
 
-  // Font weights
+  // Font weights (used as fallback when fontFamily isn't applied)
   regular: '400',
   medium: '500',
   semiBold: '600',
   bold: '700',
-
-  // Font family — using system fonts for native feel
-  // iOS: San Francisco (system default — do not override)
-  // Android: Roboto (system default — do not override)
+  heavy: '800',
 };
 
 // ─── Spacing Scale ──────────────────────────────────────────
@@ -164,47 +167,47 @@ function buildComponentTokens(colors) {
       primary: {
         background: colors.primary,
         text: '#FFFFFF',
-        borderRadius: borderRadius.md,
+        borderRadius: 14,
         paddingVertical: spacing.md,
         paddingHorizontal: spacing.xl,
         fontSize: typography.md.fontSize,
         fontWeight: typography.semiBold,
-        minHeight: 48,
+        minHeight: 52,
       },
       secondary: {
         background: 'transparent',
         text: colors.primary,
         borderWidth: 1.5,
         borderColor: colors.primary,
-        borderRadius: borderRadius.md,
+        borderRadius: 14,
         paddingVertical: spacing.md,
         paddingHorizontal: spacing.xl,
         fontSize: typography.md.fontSize,
         fontWeight: typography.semiBold,
-        minHeight: 48,
+        minHeight: 52,
       },
       ghost: {
         background: 'transparent',
         text: colors.textSecondary,
-        borderRadius: borderRadius.md,
+        borderRadius: 14,
         paddingVertical: spacing.md,
         paddingHorizontal: spacing.xl,
         fontSize: typography.md.fontSize,
         fontWeight: typography.semiBold,
-        minHeight: 48,
+        minHeight: 52,
       },
       danger: {
         background: colors.error,
         text: '#FFFFFF',
-        borderRadius: borderRadius.md,
+        borderRadius: 14,
         paddingVertical: spacing.md,
         paddingHorizontal: spacing.xl,
         fontSize: typography.md.fontSize,
         fontWeight: typography.semiBold,
-        minHeight: 48,
+        minHeight: 52,
       },
       disabled: {
-        opacity: 0.4,
+        opacity: 0.38,
       },
     },
     input: {
@@ -212,34 +215,34 @@ function buildComponentTokens(colors) {
       borderWidth: 1,
       borderColor: colors.border,
       borderColorFocused: colors.primary,
-      borderRadius: borderRadius.md,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
+      borderRadius: 14,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
       fontSize: typography.md.fontSize,
       color: colors.textPrimary,
       placeholderColor: colors.textTertiary,
-      minHeight: 48,
+      minHeight: 52,
     },
     chatBubble: {
       user: {
         background: colors.userBubble,
         text: '#FFFFFF',
         alignSelf: 'flex-end',
-        borderRadius: borderRadius.lg,
-        borderTopRightRadius: borderRadius.sm,
+        borderRadius: 20,
+        borderTopRightRadius: 4,
         maxWidth: '80%',
         padding: spacing.md,
-        marginBottom: spacing.sm,
+        marginBottom: spacing.xs,
       },
       assistant: {
         background: colors.aiBubble,
         text: colors.textPrimary,
         alignSelf: 'flex-start',
-        borderRadius: borderRadius.lg,
-        borderTopLeftRadius: borderRadius.sm,
+        borderRadius: 20,
+        borderTopLeftRadius: 4,
         maxWidth: '80%',
         padding: spacing.md,
-        marginBottom: spacing.sm,
+        marginBottom: spacing.xs,
       },
     },
   };
@@ -263,10 +266,9 @@ export const darkTheme = {
   spacing,
   borderRadius,
   shadows: {
-    // Reduce shadow opacity in dark mode
-    sm: { ...shadows.sm, shadowOpacity: 0.03 },
-    md: { ...shadows.md, shadowOpacity: 0.05 },
-    lg: { ...shadows.lg, shadowOpacity: 0.08 },
+    sm: { ...shadows.sm, shadowOpacity: 0.2 },
+    md: { ...shadows.md, shadowOpacity: 0.25 },
+    lg: { ...shadows.lg, shadowOpacity: 0.3 },
   },
   components: buildComponentTokens({ ...lightColors, ...darkColorOverrides }),
   isDark: true,

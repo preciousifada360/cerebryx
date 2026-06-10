@@ -7,12 +7,11 @@ import {
   SafeAreaView,
   ActivityIndicator,
   RefreshControl,
-  Pressable,
 } from 'react-native';
 import { useFocusEffect, useRoute, useNavigation } from '@react-navigation/native';
-import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import theme from '../../config/theme'; // visual tokens
+import useTheme from '../../hooks/useTheme';
 import api from '../../config/api';
 import MemoryCard from '../../components/memory/MemoryCard';
 import MemoryModal from '../../components/memory/MemoryModal';
@@ -26,6 +25,7 @@ import EmptyState from '../../components/ui/EmptyState';
 export default function TimelineScreen() {
   const route = useRoute();
   const navigation = useNavigation();
+  const { theme } = useTheme();
 
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,13 +46,9 @@ export default function TimelineScreen() {
     const olderSection = [];
 
     const now = new Date();
-    // Start of today (midnight)
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    // Start of yesterday
     const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
-    // Start of this week (7 days ago)
     const thisWeekStart = todayStart - 7 * 24 * 60 * 60 * 1000;
-    // Start of this month (30 days ago)
     const thisMonthStart = todayStart - 30 * 24 * 60 * 60 * 1000;
 
     memories.forEach((memory) => {
@@ -102,14 +98,13 @@ export default function TimelineScreen() {
     }, [])
   );
 
-  // Listen for direct deep links/route triggers from other screens (e.g. HomeScreen redirect)
+  // Listen for direct deep links/route triggers
   useEffect(() => {
     if (route.params?.selectedId && memories.length > 0) {
       const found = memories.find((m) => m.id === route.params.selectedId);
       if (found) {
         setSelectedMemory(found);
         setModalVisible(true);
-        // Clear param to avoid opening it again
         navigation.setParams({ selectedId: null });
       }
     }
@@ -131,22 +126,28 @@ export default function TimelineScreen() {
   };
 
   const sections = getSections();
+  const s = makeStyles(theme);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={s.safeArea}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Your Brain</Text>
-        <Text style={styles.headerSubtitle}>
+      <LinearGradient
+        colors={[`${theme.colors.primary}14`, 'transparent']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={s.headerGradient}
+      >
+        <Text style={s.headerTitle}>Your Brain</Text>
+        <Text style={s.headerSubtitle}>
           {loading ? 'Calculating...' : `${memories.length} memories stored`}
         </Text>
-      </View>
+      </LinearGradient>
 
       {/* Main List */}
       {loading ? (
-        <View style={styles.centered}>
+        <View style={s.centered}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.loadingText}>Fetching memories...</Text>
+          <Text style={s.loadingText}>Fetching memories...</Text>
         </View>
       ) : memories.length > 0 ? (
         <SectionList
@@ -160,9 +161,9 @@ export default function TimelineScreen() {
             />
           )}
           renderSectionHeader={({ section: { title } }) => (
-            <Text style={styles.sectionHeader}>{title}</Text>
+            <Text style={s.sectionHeader}>{title}</Text>
           )}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={s.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -195,101 +196,57 @@ export default function TimelineScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    paddingHorizontal: theme.spacing.xl,
-    paddingTop: theme.spacing.xl,
-    paddingBottom: theme.spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  headerTitle: {
-    fontSize: theme.typography.display.fontSize,
-    lineHeight: theme.typography.display.lineHeight,
-    fontWeight: theme.typography.bold,
-    color: theme.colors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  headerSubtitle: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-    color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: theme.spacing.xl,
-  },
-  loadingText: {
-    marginTop: theme.spacing.md,
-    fontSize: theme.typography.md.fontSize,
-    color: theme.colors.textSecondary,
-  },
-  listContent: {
-    paddingHorizontal: theme.spacing.xl,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.huge,
-  },
-  sectionHeader: {
-    fontSize: theme.typography.xs.fontSize,
-    fontWeight: theme.typography.semiBold,
-    color: theme.colors.textSecondary,
-    backgroundColor: theme.colors.background,
-    paddingVertical: theme.spacing.sm,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.huge,
-    paddingBottom: theme.spacing.huge,
-  },
-  emptyIconBg: {
-    width: 68,
-    height: 68,
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-  },
-  emptyTitle: {
-    fontSize: theme.typography.lg.fontSize,
-    fontWeight: theme.typography.semiBold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.xs,
-  },
-  emptySubtitle: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: 20,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: theme.spacing.xl,
-  },
-  emptyButton: {
-    backgroundColor: theme.components.button.primary.background,
-    borderRadius: theme.components.button.primary.borderRadius,
-    minHeight: theme.components.button.primary.minHeight,
-    paddingVertical: theme.components.button.primary.paddingVertical,
-    paddingHorizontal: theme.components.button.primary.paddingHorizontal,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...theme.shadows.sm,
-  },
-  emptyButtonText: {
-    color: '#FFFFFF',
-    fontSize: theme.components.button.primary.fontSize,
-    fontWeight: theme.components.button.primary.fontWeight,
-  },
-  buttonPressed: {
-    opacity: 0.8,
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    headerGradient: {
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.xl,
+      paddingBottom: theme.spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    headerTitle: {
+      fontSize: theme.typography.display.fontSize,
+      lineHeight: theme.typography.display.lineHeight,
+      fontFamily: theme.typography.fontFamilyBold,
+      color: theme.colors.textPrimary,
+      letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+      fontSize: theme.typography.md.fontSize,
+      lineHeight: theme.typography.md.lineHeight,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textSecondary,
+      marginTop: theme.spacing.xs,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: theme.spacing.xl,
+    },
+    loadingText: {
+      marginTop: theme.spacing.md,
+      fontSize: theme.typography.md.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textSecondary,
+    },
+    listContent: {
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.md,
+      paddingBottom: 64,
+    },
+    sectionHeader: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textSecondary,
+      backgroundColor: theme.colors.background,
+      paddingVertical: theme.spacing.sm,
+      textTransform: 'uppercase',
+      letterSpacing: 1,
+    },
+  });

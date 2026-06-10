@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "k6-load-testing": {
+      "source": "sickn33/antigravity-awesome-skills",
+      "sourceType": "github",
+      "skillPath": "skills/k6-load-testing/SKILL.md",
+      "computedHash": "b79cf26834c9bf77c193b5e07c00d70a904f51ffbf665e6ffbe43782876a4253"
+    },
+    "security-auditor": {
+      "source": "sickn33/antigravity-awesome-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-auditor/SKILL.md",
+      "computedHash": "771d0b237eb7557818e4350488f266faf35c883b643c9ab375d14e19141882f8"
+    }
+  }
+}

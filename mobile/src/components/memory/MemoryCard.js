@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View, Text, Pressable, Alert, Clipboard } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import theme from '../../config/theme'; // visual tokens
+import useTheme from '../../hooks/useTheme';
 import api from '../../config/api';
 
 /**
@@ -11,12 +11,11 @@ import api from '../../config/api';
  * and retrieval tracking. Supports press, long press action sheet (Copy/Delete).
  */
 export default function MemoryCard({ memory, onPress, onDelete }) {
+  const { theme } = useTheme();
   const text = memory.chunk_text || memory.content || '';
   
-  // Format to first 120 characters of chunk_text truncated with "..."
   const truncatedText = text.length > 120 ? `${text.substring(0, 120)}...` : text;
   
-  // Format date to "Apr 12" style
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
@@ -47,15 +46,15 @@ export default function MemoryCard({ memory, onPress, onDelete }) {
   const getSourceColor = (src) => {
     switch (src.toLowerCase()) {
       case 'voice':
-        return { bg: '#E0F2FE', text: '#0369A1' }; // Sky blue
+        return { bg: '#E0F2FE', text: '#0369A1' };
       case 'chat':
-        return { bg: '#F3E8FF', text: '#6B21A8' }; // Purple
+        return { bg: '#F3E8FF', text: '#6B21A8' };
       case 'whatsapp':
-        return { bg: '#DCFCE7', text: '#15803D' }; // Green
+        return { bg: '#DCFCE7', text: '#15803D' };
       case 'email':
-        return { bg: '#FEE2E2', text: '#B91C1C' }; // Red
+        return { bg: '#FEE2E2', text: '#B91C1C' };
       case 'journal':
-        return { bg: '#FEF3C7', text: '#B45309' }; // Amber
+        return { bg: '#FEF3C7', text: '#B45309' };
       default:
         return { bg: theme.colors.primaryLight, text: theme.colors.primary };
     }
@@ -119,29 +118,31 @@ export default function MemoryCard({ memory, onPress, onDelete }) {
     );
   };
 
+  const s = makeStyles(theme);
+
   return (
     <Pressable 
       onPress={onPress} 
       onLongPress={handleLongPress}
       style={({ pressed }) => [
-        styles.card,
-        pressed && styles.cardPressed
+        s.card,
+        pressed && s.cardPressed
       ]} 
       delayLongPress={500}
     >
-      <Text style={styles.contentText}>
+      <Text style={s.contentText}>
         {truncatedText}
       </Text>
       
-      <View style={styles.footer}>
-        <View style={styles.footerLeft}>
-          {dateString ? <Text style={styles.dateText}>{dateString}</Text> : null}
-          <View style={[styles.sourceBadge, { backgroundColor: colors.bg }]}>
+      <View style={s.footer}>
+        <View style={s.footerLeft}>
+          {dateString ? <Text style={s.dateText}>{dateString}</Text> : null}
+          <View style={[s.sourceBadge, { backgroundColor: colors.bg }]}>
             <Feather name={getSourceIcon(source)} size={10} color={colors.text} />
-            <Text style={[styles.sourceText, { color: colors.text }]}>{source}</Text>
+            <Text style={[s.sourceText, { color: colors.text }]}>{source}</Text>
           </View>
         </View>
-        <Text style={styles.retrievalText}>
+        <Text style={s.retrievalText}>
           {retrievalCount === 1 ? 'Retrieved 1 time' : `Retrieved ${retrievalCount} times`}
         </Text>
       </View>
@@ -149,58 +150,62 @@ export default function MemoryCard({ memory, onPress, onDelete }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
-  },
-  cardPressed: {
-    opacity: 0.9,
-    backgroundColor: theme.colors.border,
-  },
-  contentText: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.md,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 0.5,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.sm,
-  },
-  footerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dateText: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textTertiary,
-    marginRight: theme.spacing.sm,
-  },
-  sourceBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: theme.borderRadius.sm,
-  },
-  sourceText: {
-    fontSize: 10,
-    fontWeight: theme.typography.medium,
-    marginLeft: 4,
-    textTransform: 'capitalize',
-  },
-  retrievalText: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textTertiary,
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.borderRadius.md,
+      padding: theme.spacing.md,
+      marginBottom: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      ...theme.shadows.sm,
+    },
+    cardPressed: {
+      opacity: 0.9,
+      backgroundColor: theme.colors.surfaceElevated,
+    },
+    contentText: {
+      fontSize: theme.typography.md.fontSize,
+      lineHeight: theme.typography.md.lineHeight,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+      marginBottom: theme.spacing.md,
+    },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.border,
+      paddingTop: theme.spacing.sm,
+    },
+    footerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    dateText: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textTertiary,
+      marginRight: theme.spacing.sm,
+    },
+    sourceBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 2,
+      paddingHorizontal: 8,
+      borderRadius: theme.borderRadius.sm,
+    },
+    sourceText: {
+      fontSize: 10,
+      fontFamily: theme.typography.fontFamilyMedium,
+      marginLeft: 4,
+      textTransform: 'capitalize',
+    },
+    retrievalText: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textTertiary,
+    },
+  });

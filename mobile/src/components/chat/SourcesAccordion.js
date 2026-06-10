@@ -1,95 +1,84 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
   withSpring,
 } from 'react-native-reanimated';
+import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import theme from '../../config/theme';
+import useTheme from '../../hooks/useTheme';
 
 /**
- * Collapsible accordion displaying structured source memory snippets.
- * Shows citation counts and allows users to tap snippets to pre-fill search bars.
+ * Collapsible sources accordion.
+ * Trigger row with rotating chevron; expanded source cards show snippet,
+ * a violet date badge, and a mint similarity bar.
  */
 export default function SourcesAccordion({ sources = [], onSelectSource }) {
+  const { theme } = useTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const rotation = useSharedValue(0);
 
   if (!sources || sources.length === 0) return null;
 
-  const toggleAccordion = () => {
+  const toggle = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setIsExpanded(!isExpanded);
-    rotation.value = withTiming(isExpanded ? 0 : 90, { duration: 200 });
+    const next = !isExpanded;
+    setIsExpanded(next);
+    rotation.value = withSpring(next ? 90 : 0, { stiffness: 300, damping: 20 });
   };
 
-  const arrowStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ rotate: `${rotation.value}deg` }],
-    };
-  });
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
 
   const formatDate = (dateString) => {
-    if (!dateString) return 'Unknown date';
+    if (!dateString) return '';
     try {
-      return new Date(dateString).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
+      return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     } catch (_) {
-      return 'Unknown date';
+      return '';
     }
   };
 
-  const formatScore = (score) => {
-    if (!score) return '0%';
-    const pct = Math.round(score * 100);
-    return `${pct}%`;
-  };
+  const styles = makeStyles(theme);
 
   return (
     <View style={styles.container}>
-      <Pressable onPress={toggleAccordion} style={styles.header}>
-        <Text style={styles.headerText}>
+      <Pressable onPress={toggle} style={styles.trigger}>
+        <Text style={styles.triggerText}>
           Based on {sources.length} {sources.length === 1 ? 'memory' : 'memories'}
         </Text>
-        <Animated.Text style={[styles.arrow, arrowStyle]}>▸</Animated.Text>
+        <Animated.View style={chevronStyle}>
+          <Feather name="chevron-right" size={16} color={theme.colors.textSecondary} />
+        </Animated.View>
       </Pressable>
 
       {isExpanded && (
-        <View style={styles.list}>
+        <View>
           {sources.map((source, index) => {
-            const truncatedSnippet = source.snippet
-              ? source.snippet.length > 80
-                ? source.snippet.substring(0, 80) + '...'
-                : source.snippet
-              : '';
-
+            const snippet = source.snippet || '';
+            const score = Math.max(0, Math.min(1, source.similarity_score || 0));
             return (
               <Pressable
                 key={source.id || index}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  if (onSelectSource && source.snippet) {
-                    onSelectSource(source.snippet);
-                  }
+                  onSelectSource && snippet && onSelectSource(snippet);
                 }}
-                style={({ pressed }) => [
-                  styles.card,
-                  pressed && styles.cardPressed,
-                ]}
+                style={styles.card}
               >
                 <View style={styles.cardHeader}>
-                  <Text style={styles.dateText}>Stored: {formatDate(source.date_stored)}</Text>
-                  <Text style={styles.matchText}>
-                    {formatScore(source.similarity_score)} match
-                  </Text>
+                  <View style={styles.dateBadge}>
+                    <Text style={styles.dateBadgeText}>{formatDate(source.date_stored)}</Text>
+                  </View>
                 </View>
-                <Text style={styles.snippetText}>"{truncatedSnippet}"</Text>
-                <Text style={styles.tapToQuery}>Tap to ask about this</Text>
+                <Text style={styles.snippet} numberOfLines={3}>
+                  {snippet}
+                </Text>
+                <View style={styles.simBarTrack}>
+                  <View style={[styles.simBarFill, { width: `${score * 100}%` }]} />
+                </View>
               </Pressable>
             );
           })}
@@ -99,75 +88,66 @@ export default function SourcesAccordion({ sources = [], onSelectSource }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginTop: theme.spacing.xs,
-    width: '100%',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderRadius: theme.borderRadius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  headerText: {
-    fontSize: theme.typography.sm.fontSize,
-    fontWeight: theme.typography.medium,
-    color: theme.colors.textSecondary,
-    marginRight: theme.spacing.xs,
-  },
-  arrow: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textSecondary,
-    lineHeight: Platform.OS === 'ios' ? 14 : 16,
-  },
-  list: {
-    marginTop: theme.spacing.sm,
-    gap: theme.spacing.sm,
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
-  },
-  cardPressed: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.borderStrong,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.xs,
-  },
-  dateText: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.textTertiary,
-    fontWeight: theme.typography.medium,
-  },
-  matchText: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.accent,
-    fontWeight: theme.typography.semiBold,
-  },
-  snippetText: {
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.textPrimary,
-    fontStyle: 'italic',
-    lineHeight: 18,
-  },
-  tapToQuery: {
-    fontSize: theme.typography.xs.fontSize,
-    color: theme.colors.primary,
-    fontWeight: theme.typography.medium,
-    marginTop: theme.spacing.xs,
-    textAlign: 'right',
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    container: {
+      marginTop: 4,
+      width: '100%',
+    },
+    trigger: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.border,
+    },
+    triggerText: {
+      fontSize: 12,
+      lineHeight: 16,
+      color: theme.colors.textSecondary,
+    },
+    card: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 12,
+      padding: 10,
+      borderWidth: 0.5,
+      borderColor: theme.colors.border,
+      marginHorizontal: 4,
+      marginVertical: 2,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      marginBottom: 6,
+    },
+    dateBadge: {
+      backgroundColor: theme.colors.primaryLight,
+      borderRadius: 99,
+      paddingVertical: 2,
+      paddingHorizontal: 8,
+    },
+    dateBadgeText: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#6C5CE7',
+      fontWeight: '600',
+    },
+    snippet: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: theme.colors.textSecondary,
+    },
+    simBarTrack: {
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: theme.colors.border,
+      marginTop: 8,
+      overflow: 'hidden',
+    },
+    simBarFill: {
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: '#A8E6CF',
+    },
+  });

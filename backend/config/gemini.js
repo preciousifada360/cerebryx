@@ -16,7 +16,7 @@ const genAI = new GoogleGenerativeAI(apiKey);
  * @returns {GenerativeModel} The model instance.
  */
 function getModel(modelName) {
-  const model = modelName || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite-preview';
+  const model = modelName || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
   return genAI.getGenerativeModel({ model });
 }
 

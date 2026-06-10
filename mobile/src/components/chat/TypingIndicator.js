@@ -8,87 +8,88 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import theme from '../../config/theme';
+import useTheme from '../../hooks/useTheme';
 
 /**
- * Animated typing loader bubble mimicking assistant stream boot states.
- * Employs stagger fade sequences using react-native-reanimated.
+ * Typing indicator bubble (AI-styled) with 3 staggered pulsing dots.
  */
 export default function TypingIndicator() {
-  const dot1Opacity = useSharedValue(0.3);
-  const dot2Opacity = useSharedValue(0.3);
-  const dot3Opacity = useSharedValue(0.3);
+  const { theme } = useTheme();
 
-  const startPulse = (sharedVal, delay) => {
-    sharedVal.value = withDelay(
+  const d1 = useSharedValue(0.6);
+  const d2 = useSharedValue(0.6);
+  const d3 = useSharedValue(0.6);
+
+  const pulse = (v, delay) => {
+    v.value = withDelay(
       delay,
       withRepeat(
         withSequence(
-          withTiming(1, { duration: 300 }),
-          withTiming(0.3, { duration: 300 })
+          withTiming(1, { duration: 450 }),
+          withTiming(0.6, { duration: 450 })
         ),
-        -1, // Infinite repetitions
-        true // Reverse direction to make it smooth
+        -1,
+        true
       )
     );
   };
 
   useEffect(() => {
-    startPulse(dot1Opacity, 0);
-    startPulse(dot2Opacity, 200);
-    startPulse(dot3Opacity, 400);
+    pulse(d1, 0);
+    pulse(d2, 160);
+    pulse(d3, 320);
   }, []);
 
-  const dot1Style = useAnimatedStyle(() => ({
-    opacity: dot1Opacity.value,
-    transform: [{ scale: 0.8 + dot1Opacity.value * 0.2 }],
-  }));
+  const s1 = useAnimatedStyle(() => ({ transform: [{ scale: d1.value }] }));
+  const s2 = useAnimatedStyle(() => ({ transform: [{ scale: d2.value }] }));
+  const s3 = useAnimatedStyle(() => ({ transform: [{ scale: d3.value }] }));
 
-  const dot2Style = useAnimatedStyle(() => ({
-    opacity: dot2Opacity.value,
-    transform: [{ scale: 0.8 + dot2Opacity.value * 0.2 }],
-  }));
-
-  const dot3Style = useAnimatedStyle(() => ({
-    opacity: dot3Opacity.value,
-    transform: [{ scale: 0.8 + dot3Opacity.value * 0.2 }],
-  }));
+  const styles = makeStyles(theme);
 
   return (
-    <View style={styles.bubble}>
-      <View style={styles.container}>
-        <Animated.View style={[styles.dot, dot1Style]} />
-        <Animated.View style={[styles.dot, dot2Style]} />
-        <Animated.View style={[styles.dot, dot3Style]} />
+    <View style={styles.row}>
+      <View style={styles.avatar} />
+      <View style={styles.bubble}>
+        <Animated.View style={[styles.dot, s1]} />
+        <Animated.View style={[styles.dot, s2]} />
+        <Animated.View style={[styles.dot, s3]} />
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  bubble: {
-    backgroundColor: theme.components.chatBubble.assistant.background,
-    alignSelf: 'flex-start',
-    borderRadius: theme.components.chatBubble.assistant.borderRadius,
-    borderTopLeftRadius: theme.components.chatBubble.assistant.borderTopLeftRadius,
-    maxWidth: theme.components.chatBubble.assistant.maxWidth,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    marginBottom: theme.components.chatBubble.assistant.marginBottom,
-    marginLeft: theme.spacing.md,
-  },
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 16,
-    width: 48,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: theme.colors.textSecondary,
-    marginHorizontal: 3,
-  },
-});
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      marginBottom: 4,
+      marginHorizontal: 16,
+      alignSelf: 'flex-start',
+    },
+    avatar: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: '#6C5CE7',
+      marginRight: 8,
+    },
+    bubble: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderWidth: 0.5,
+      borderColor: theme.colors.border,
+      borderRadius: 20,
+      borderTopLeftRadius: 4,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#6C5CE7',
+      marginHorizontal: 2.5,
+    },
+  });

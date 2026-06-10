@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,31 +8,45 @@ import {
   TouchableOpacity,
   SafeAreaView,
 } from 'react-native';
-import theme from '../../config/theme'; // calm, premium visual tokens
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSpring,
+  withDelay,
+  Easing,
+  FadeIn,
+} from 'react-native-reanimated';
+import { Feather } from '@expo/vector-icons';
+import useTheme from '../../hooks/useTheme';
 
 const SLIDES = [
   {
     id: '1',
     title: 'Meet Cerebryx',
     subtitle: 'Everything you think, say, or discover — remembered forever.',
-    icon: '🧠',
+    icon: 'cpu',
+    iconColor: '#6C5CE7',
   },
   {
     id: '2',
     title: 'Just ask',
     subtitle: 'Search your memory using natural language. No folders, no tags.',
-    icon: '💬',
+    icon: 'message-circle',
+    iconColor: '#A8E6CF',
   },
   {
     id: '3',
     title: 'Start small',
     subtitle: 'Paste a few notes to get started. Your brain grows with you.',
-    icon: '✨',
+    icon: 'zap',
+    iconColor: '#F8B739',
   },
 ];
 
 export default function OnboardingScreen({ navigation }) {
   const { width } = useWindowDimensions();
+  const { theme } = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef(null);
 
@@ -42,12 +56,12 @@ export default function OnboardingScreen({ navigation }) {
       flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
       setCurrentIndex(nextIndex);
     } else {
-      navigation.navigate('SeedBrain');
+      navigation.navigate('Login');
     }
   };
 
   const handleSkip = () => {
-    navigation.navigate('SeedBrain');
+    navigation.navigate('Login');
   };
 
   const onScroll = (event) => {
@@ -58,28 +72,50 @@ export default function OnboardingScreen({ navigation }) {
     }
   };
 
-  const renderSlide = ({ item }) => {
+  const renderSlide = ({ item, index }) => {
     return (
       <View style={[styles.slide, { width }]}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.slideIcon}>{item.icon}</Text>
-        </View>
-        <Text style={styles.slideTitle}>{item.title}</Text>
-        <Text style={styles.slideSubtitle}>{item.subtitle}</Text>
+        {/* Animated icon container */}
+        <Animated.View
+          entering={FadeIn.delay(100).duration(400).springify()}
+          style={[styles.iconContainer, { backgroundColor: theme.colors.surface }]}
+        >
+          <View style={[styles.iconCircle, { backgroundColor: `${item.iconColor}18` }]}>
+            <Feather name={item.icon} size={32} color={item.iconColor} />
+          </View>
+        </Animated.View>
+
+        {/* Animated title */}
+        <Animated.Text
+          entering={FadeIn.delay(200).duration(400)}
+          style={[styles.slideTitle, { color: theme.colors.textPrimary, fontFamily: theme.typography.fontFamilyBold }]}
+        >
+          {item.title}
+        </Animated.Text>
+
+        {/* Animated subtitle */}
+        <Animated.Text
+          entering={FadeIn.delay(350).duration(400)}
+          style={[styles.slideSubtitle, { color: theme.colors.textSecondary, fontFamily: theme.typography.fontFamily }]}
+        >
+          {item.subtitle}
+        </Animated.Text>
       </View>
     );
   };
 
+  const s = makeStyles(theme);
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[s.safeArea]}>
       {/* Top Header / Skip Link */}
-      <View style={styles.topHeader}>
+      <View style={s.topHeader}>
         {currentIndex < SLIDES.length - 1 ? (
           <TouchableOpacity onPress={handleSkip} activeOpacity={0.7}>
-            <Text style={styles.skipText}>Skip</Text>
+            <Text style={s.skipText}>Skip</Text>
           </TouchableOpacity>
         ) : (
-          <View /> // keeps alignment
+          <View />
         )}
       </View>
 
@@ -99,15 +135,15 @@ export default function OnboardingScreen({ navigation }) {
       />
 
       {/* Dot Indicators & Next Action Block */}
-      <View style={styles.footerBlock}>
+      <View style={s.footerBlock}>
         {/* Pagination Dots */}
         <View style={styles.paginationContainer}>
           {SLIDES.map((_, index) => (
-            <View
+            <Animated.View
               key={index}
               style={[
                 styles.dot,
-                index === currentIndex ? styles.dotActive : styles.dotInactive,
+                index === currentIndex ? s.dotActive : s.dotInactive,
               ]}
             />
           ))}
@@ -115,11 +151,11 @@ export default function OnboardingScreen({ navigation }) {
 
         {/* Action Button */}
         <TouchableOpacity
-          style={styles.actionButton}
+          style={s.actionButton}
           onPress={handleNext}
           activeOpacity={0.8}
         >
-          <Text style={styles.actionButtonText}>
+          <Text style={s.actionButtonText}>
             {currentIndex === SLIDES.length - 1 ? 'Get Started' : 'Next'}
           </Text>
         </TouchableOpacity>
@@ -128,24 +164,8 @@ export default function OnboardingScreen({ navigation }) {
   );
 }
 
+// Static styles that don't depend on theme
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  topHeader: {
-    height: 48,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.xl,
-  },
-  skipText: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-    fontWeight: theme.typography.medium,
-    color: theme.colors.textSecondary,
-  },
   slidesList: {
     flex: 1,
   },
@@ -153,73 +173,98 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.xxl,
+    paddingHorizontal: 32,
   },
   iconContainer: {
     width: 120,
     height: 120,
-    borderRadius: theme.borderRadius.xl,
-    backgroundColor: theme.colors.surface,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: theme.spacing.xxl,
-    ...theme.shadows.sm,
+    marginBottom: 32,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
   },
-  slideIcon: {
-    fontSize: 54,
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   slideTitle: {
-    fontSize: theme.typography.xxl.fontSize,
-    lineHeight: theme.typography.xxl.lineHeight,
-    fontWeight: theme.typography.bold,
-    color: theme.colors.textPrimary,
+    fontSize: 24,
+    lineHeight: 32,
     textAlign: 'center',
-    marginBottom: theme.spacing.md,
+    marginBottom: 12,
   },
   slideSubtitle: {
-    fontSize: theme.typography.md.fontSize,
-    lineHeight: theme.typography.md.lineHeight,
-    fontWeight: theme.typography.regular,
-    color: theme.colors.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
     textAlign: 'center',
-    paddingHorizontal: theme.spacing.md,
-  },
-  footerBlock: {
-    paddingHorizontal: theme.spacing.xl,
-    paddingBottom: theme.spacing.xxl,
-    alignItems: 'center',
+    paddingHorizontal: 12,
   },
   paginationContainer: {
     flexDirection: 'row',
-    marginBottom: theme.spacing.xl,
+    marginBottom: 24,
   },
   dot: {
     height: 8,
-    borderRadius: theme.borderRadius.full,
+    borderRadius: 9999,
     marginHorizontal: 4,
   },
-  dotActive: {
-    width: 24,
-    backgroundColor: theme.colors.primary,
-  },
-  dotInactive: {
-    width: 8,
-    backgroundColor: theme.colors.borderStrong,
-  },
-  actionButton: {
-    backgroundColor: theme.components.button.primary.background,
-    borderRadius: theme.components.button.primary.borderRadius,
-    paddingVertical: theme.components.button.primary.paddingVertical,
-    paddingHorizontal: theme.components.button.primary.paddingHorizontal,
-    minHeight: theme.components.button.primary.minHeight,
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...theme.shadows.sm,
-  },
-  actionButtonText: {
-    fontSize: theme.components.button.primary.fontSize,
-    fontWeight: theme.components.button.primary.fontWeight,
-    color: theme.components.button.primary.text,
-  },
 });
+
+// Dynamic styles that respond to theme changes (dark mode)
+const makeStyles = (theme) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    topHeader: {
+      height: 48,
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing.xl,
+    },
+    skipText: {
+      fontSize: theme.typography.md.fontSize,
+      lineHeight: theme.typography.md.lineHeight,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.textSecondary,
+    },
+    footerBlock: {
+      paddingHorizontal: theme.spacing.xl,
+      paddingBottom: theme.spacing.xxl,
+      alignItems: 'center',
+    },
+    dotActive: {
+      width: 24,
+      backgroundColor: theme.colors.primary,
+    },
+    dotInactive: {
+      width: 8,
+      backgroundColor: theme.colors.borderStrong,
+    },
+    actionButton: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: 14,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.xl,
+      minHeight: 52,
+      width: '100%',
+      justifyContent: 'center',
+      alignItems: 'center',
+      ...theme.shadows.sm,
+    },
+    actionButtonText: {
+      fontSize: theme.typography.md.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: '#FFFFFF',
+    },
+  });

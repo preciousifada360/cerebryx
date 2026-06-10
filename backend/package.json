@@ -8,6 +8,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
     "@google/generative-ai": "^0.24.0",
     "@supabase/supabase-js": "^2.49.0",
     "bcrypt": "^5.1.1",

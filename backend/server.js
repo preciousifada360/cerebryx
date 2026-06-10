@@ -27,7 +27,7 @@ const PORT = process.env.PORT || 3000;
 
 // ─── Global Middleware ──────────────────────────────────────
 app.use(helmet());
-app.use(cors({ origin: false }));
+app.use(cors({ origin: true }));
 app.use(express.json({ limit: '10mb' })); // Increased limit to 10mb for text uploads
 app.use(
   pinoHttp({
