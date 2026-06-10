@@ -7,6 +7,7 @@ import Animated, {
   withSequence,
   withDelay,
   withTiming,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import useTheme from '../../hooks/useTheme';
 
@@ -38,6 +39,12 @@ export default function TypingIndicator() {
     pulse(d1, 0);
     pulse(d2, 160);
     pulse(d3, 320);
+    // Cancel all animations on unmount to avoid background loop leaks
+    return () => {
+      cancelAnimation(d1);
+      cancelAnimation(d2);
+      cancelAnimation(d3);
+    };
   }, []);
 
   const s1 = useAnimatedStyle(() => ({ transform: [{ scale: d1.value }] }));
@@ -47,9 +54,14 @@ export default function TypingIndicator() {
   const styles = makeStyles(theme);
 
   return (
-    <View style={styles.row}>
-      <View style={styles.avatar} />
-      <View style={styles.bubble}>
+    <View
+      style={styles.row}
+      accessible={true}
+      accessibilityLabel="Cerebryx is thinking"
+      accessibilityLiveRegion="polite"
+    >
+      <View style={styles.avatar} accessible={false} />
+      <View style={styles.bubble} accessible={false}>
         <Animated.View style={[styles.dot, s1]} />
         <Animated.View style={[styles.dot, s2]} />
         <Animated.View style={[styles.dot, s3]} />

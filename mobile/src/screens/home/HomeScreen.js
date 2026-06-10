@@ -5,6 +5,7 @@ import {
   Text,
   ScrollView,
   Pressable,
+  TouchableOpacity,
   RefreshControl,
   SafeAreaView,
 } from 'react-native';
@@ -17,6 +18,7 @@ import Animated, {
   withRepeat,
   withTiming,
   withSequence,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import api from '../../config/api';
 import useTheme from '../../hooks/useTheme';
@@ -72,6 +74,8 @@ export default function HomeScreen({ navigation }) {
       ),
       -1
     );
+    // Cancel the infinite repeat when the skeleton unmounts to prevent leaks
+    return () => cancelAnimation(shimmerOpacity);
   }, []);
 
   const shimmerStyle = useAnimatedStyle(() => ({
@@ -93,11 +97,7 @@ export default function HomeScreen({ navigation }) {
     </View>
   );
 
-  const TouchableOpacity = ({ children, style, ...props }) => (
-    <Pressable style={({ pressed }) => [style, pressed && { opacity: 0.6 }]} {...props}>
-      {children}
-    </Pressable>
-  );
+  // NOTE: TouchableOpacity imported from React Native above — do not redefine inline.
 
   const s = makeStyles(theme);
 
@@ -136,6 +136,9 @@ export default function HomeScreen({ navigation }) {
           <Pressable
             style={s.askBar}
             onPress={() => navigation.navigate('Chat', { focusInput: true })}
+            accessibilityLabel="Ask your brain a question"
+            accessibilityRole="button"
+            accessibilityHint="Opens the chat screen with keyboard focused"
           >
             <Text style={s.askPlaceholder}>What did I say about...</Text>
             <Feather name="arrow-right" size={18} color={theme.colors.primary} />

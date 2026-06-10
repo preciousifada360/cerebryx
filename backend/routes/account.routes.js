@@ -118,6 +118,15 @@ router.delete('/memories', auth, async (req, res, next) => {
 router.delete('/', auth, async (req, res, next) => {
   try {
     const userId = req.user.userId;
+
+    // Require explicit confirmation body — prevents accidental or token-theft-based deletion
+    const { confirmation } = req.body;
+    if (confirmation !== 'DELETE') {
+      return res.status(400).json({
+        error: 'Account deletion requires confirmation. Send { "confirmation": "DELETE" } in the request body.',
+      });
+    }
+
     logger.warn({ userId }, 'Request received to DELETE entire user account');
 
     const { error } = await supabase

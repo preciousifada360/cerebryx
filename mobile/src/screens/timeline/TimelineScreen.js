@@ -78,7 +78,7 @@ export default function TimelineScreen() {
   }, [memories]);
 
   // Fetch from /memories endpoint
-  const fetchMemories = async (showSkeleton = true) => {
+  const fetchMemories = useCallback(async (showSkeleton = true) => {
     if (showSkeleton) setLoading(true);
     try {
       const response = await api.get('/memories');
@@ -89,7 +89,7 @@ export default function TimelineScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   // Re-fetch when screen focuses
   useFocusEffect(

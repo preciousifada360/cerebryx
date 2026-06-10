@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import api, { getBaseUrl } from '../config/api';
 import { getAccessToken } from '../utils/storage';
@@ -14,6 +14,18 @@ export default function useChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isOffline, setIsOffline] = useState(false);
+
+  // AbortController ref — cancels in-flight SSE stream on unmount or new send
+  const abortControllerRef = useRef(null);
+
+  // Cancel any in-flight request when the component unmounts
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   // Subscribe to connectivity changes
   useEffect(() => {
@@ -99,6 +111,12 @@ export default function useChat() {
 
     let reader = null;
     try {
+      // Cancel any previous in-flight stream before starting a new one
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      abortControllerRef.current = new AbortController();
+
       const token = await getAccessToken();
       const response = await fetch(`${getBaseUrl()}/chat`, {
         method: 'POST',
@@ -107,6 +125,7 @@ export default function useChat() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ message: text.trim() }),
+        signal: abortControllerRef.current.signal,
       });
 
       if (!response.ok) {

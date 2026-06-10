@@ -6,6 +6,7 @@
  */
 
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
 const { ingestText } = require('../services/ingest.service');
 const logger = require('../utils/logger');
@@ -14,6 +15,28 @@ const { openai } = require('../config/openai');
 const { toFile } = require('openai');
 
 const router = express.Router();
+
+// Allowed audio MIME types for Whisper transcription
+const ALLOWED_AUDIO_TYPES = new Set([
+  'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/m4a',
+  'audio/x-m4a', 'audio/wav', 'audio/wave', 'audio/webm',
+  'audio/ogg', 'audio/flac', 'video/mp4', // some devices report mp4 for audio
+]);
+
+// Allowed sourceLabel values — prevents arbitrary strings stored in DB
+const ALLOWED_SOURCE_LABELS = new Set([
+  'manual upload', 'voice', 'share', 'email',
+  'web', 'whatsapp', 'meeting notes', 'clipboard',
+]);
+
+// Rate limiter for uploads — prevents OpenAI embedding API billing abuse
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'test' ? 1000 : 10,
+  message: { error: 'Upload rate limit exceeded. Please wait 1 minute before uploading again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // Multer in-memory storage configuration
 const upload = multer({
@@ -33,7 +56,7 @@ const upload = multer({
  *
  * Returns: { message: string, stored: number, skipped: number }
  */
-router.post('/', auth, async (req, res, next) => {
+router.post('/', auth, uploadLimiter, async (req, res, next) => {
   try {
     const { text, sourceLabel } = req.body;
 
@@ -46,10 +69,9 @@ router.post('/', auth, async (req, res, next) => {
       return res.status(400).json({ error: 'Text cannot exceed 50,000 characters.' });
     }
 
-    // Default sourceLabel
-    const label = sourceLabel && typeof sourceLabel === 'string'
-      ? sourceLabel.trim()
-      : 'manual upload';
+    // Sanitise sourceLabel against allowlist — prevents arbitrary strings in DB
+    const rawLabel = typeof sourceLabel === 'string' ? sourceLabel.trim().toLowerCase() : '';
+    const label = ALLOWED_SOURCE_LABELS.has(rawLabel) ? rawLabel : 'manual upload';
 
     // ── Ingest ──
     const result = await ingestText(req.user.userId, text.trim(), label);
@@ -90,6 +112,13 @@ router.post('/transcribe', auth, upload.single('audio'), async (req, res, next) 
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No audio file provided in request.' });
+    }
+
+    // Validate MIME type — only allow audio files to reach the Whisper API
+    if (!ALLOWED_AUDIO_TYPES.has(req.file.mimetype)) {
+      return res.status(400).json({
+        error: `Unsupported file type: ${req.file.mimetype}. Please upload an audio file (MP3, M4A, WAV, WebM, OGG, FLAC).`,
+      });
     }
 
     logger.debug(

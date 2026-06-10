@@ -92,6 +92,8 @@ export default function RegisterScreen({ navigation }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="Email address"
+                  accessibilityHint="Enter your email address"
                 />
               </View>
 
@@ -110,6 +112,8 @@ export default function RegisterScreen({ navigation }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="Password"
+                  accessibilityHint="Enter a password with at least 8 characters"
                 />
               </View>
 
@@ -128,6 +132,8 @@ export default function RegisterScreen({ navigation }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="Confirm password"
+                  accessibilityHint="Re-enter your password to confirm"
                 />
               </View>
 
@@ -144,6 +150,9 @@ export default function RegisterScreen({ navigation }) {
                 onPress={handleRegister}
                 disabled={loading}
                 activeOpacity={0.8}
+                accessibilityLabel="Create account"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loading }}
               >
                 {loading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -156,7 +165,12 @@ export default function RegisterScreen({ navigation }) {
             {/* Footer Navigation Link */}
             <View style={s.footerBlock}>
               <Text style={s.footerText}>Already have an account? </Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Login')} disabled={loading}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Login')}
+                disabled={loading}
+                accessibilityLabel="Log into existing account"
+                accessibilityRole="button"
+              >
                 <Text style={s.footerLink}>Log In</Text>
               </TouchableOpacity>
             </View>

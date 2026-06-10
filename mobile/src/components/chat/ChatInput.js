@@ -67,6 +67,8 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
         multiline
         editable={!isStreaming}
         autoFocus={autoFocus}
+        accessibilityLabel="Chat message input"
+        accessibilityHint="Type a message to ask your brain"
       />
 
       {hasText ? (
@@ -77,6 +79,9 @@ export default function ChatInput({ onSend, isStreaming, autoFocus = false, valu
             onPressOut={handlePressOut}
             disabled={isSendDisabled}
             style={[styles.sendButton, isSendDisabled && styles.sendButtonDisabled]}
+            accessibilityLabel="Send message"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isSendDisabled }}
           >
             <Feather name="arrow-up" size={18} color={isSendDisabled ? theme.colors.textTertiary : '#FFFFFF'} />
           </Pressable>

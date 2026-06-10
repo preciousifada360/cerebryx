@@ -73,25 +73,28 @@ router.post('/logout', authMiddleware, async (req, res, next) => {
 
 /**
  * GET /auth/test-protected
- * A simple protected route used only for testing, session initialisation, and verification.
+ * Protected debug route — only available in non-production environments.
+ * Disabled in production to prevent leaking userId/email to token holders.
  */
-router.get('/test-protected', authMiddleware, async (req, res, next) => {
-  try {
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('email')
-      .eq('id', req.user.userId)
-      .single();
+if (process.env.NODE_ENV !== 'production') {
+  router.get('/test-protected', authMiddleware, async (req, res, next) => {
+    try {
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('email')
+        .eq('id', req.user.userId)
+        .single();
 
-    if (error || !user) {
-      return res.status(401).json({ error: 'Session user not found.' });
+      if (error || !user) {
+        return res.status(401).json({ error: 'Session user not found.' });
+      }
+
+      res.json({ success: true, userId: req.user.userId, email: user.email });
+    } catch (err) {
+      next(err);
     }
-
-    res.json({ success: true, userId: req.user.userId, email: user.email });
-  } catch (err) {
-    next(err);
-  }
-});
+  });
+}
 
 module.exports = router;
 

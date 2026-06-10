@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withRepeat,
+  cancelAnimation,
   Easing,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,7 +46,10 @@ export default function MessageBubble({ message, onSelectSource }) {
     if (isStreaming) {
       cursorOpacity.value = withRepeat(withTiming(0, { duration: 530 }), -1, true);
     } else {
-      cursorOpacity.value = 1;
+      // Cancel the running withRepeat before reassigning — otherwise the
+      // loop continues in the background even after isStreaming becomes false.
+      cancelAnimation(cursorOpacity);
+      cursorOpacity.value = withTiming(1, { duration: 100 });
     }
   }, [isStreaming]);
 
@@ -66,8 +70,13 @@ export default function MessageBubble({ message, onSelectSource }) {
   return (
     <Animated.View style={[styles.row, isUser ? styles.rowUser : styles.rowAI, containerStyle]}>
       {!isUser && (
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>C</Text>
+        <View
+          style={styles.avatar}
+          accessible={true}
+          accessibilityLabel="Cerebryx AI"
+          accessibilityRole="image"
+        >
+          <Text style={styles.avatarText} accessible={false}>C</Text>
         </View>
       )}
 
@@ -184,7 +193,7 @@ const makeStyles = (theme) =>
       marginBottom: 2,
     },
     timestamp: {
-      fontSize: 11,
+      fontSize: 12,
       lineHeight: 16,
       color: theme.colors.textTertiary,
       marginTop: 2,

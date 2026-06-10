@@ -79,6 +79,9 @@ export default function Button({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={isInactive}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: isInactive, busy: loading }}
         style={[
           styles.base,
           variantContainer,

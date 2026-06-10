@@ -79,6 +79,8 @@ export default function LoginScreen({ navigation }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="Email address"
+                  accessibilityHint="Enter your account email address"
                 />
               </View>
 
@@ -97,6 +99,8 @@ export default function LoginScreen({ navigation }) {
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!loading}
+                  accessibilityLabel="Password"
+                  accessibilityHint="Enter your account password"
                 />
               </View>
 
@@ -113,6 +117,9 @@ export default function LoginScreen({ navigation }) {
                 onPress={handleLogin}
                 disabled={loading}
                 activeOpacity={0.8}
+                accessibilityLabel="Log in"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loading }}
               >
                 {loading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -125,7 +132,12 @@ export default function LoginScreen({ navigation }) {
             {/* Footer Navigation Link */}
             <View style={s.footerBlock}>
               <Text style={s.footerText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Register')} disabled={loading}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Register')}
+                disabled={loading}
+                accessibilityLabel="Create a new account"
+                accessibilityRole="button"
+              >
                 <Text style={s.footerLink}>Sign Up</Text>
               </TouchableOpacity>
             </View>
