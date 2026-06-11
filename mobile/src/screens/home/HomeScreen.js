@@ -192,6 +192,16 @@ export default function HomeScreen({ navigation }) {
             </View>
             <Text style={s.actionLabel}>Voice note</Text>
           </Pressable>
+
+          <Pressable
+            style={s.actionCard}
+            onPress={() => navigation.navigate('DailyBrief')}
+          >
+            <View style={s.actionIconBg}>
+              <Feather name="sun" size={20} color={theme.colors.primary} />
+            </View>
+            <Text style={s.actionLabel}>Brain Brief</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>

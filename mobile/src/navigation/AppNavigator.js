@@ -8,6 +8,7 @@ import ChatScreen from '../screens/app/ChatScreen';
 import UploadScreen from '../screens/app/UploadScreen';
 import SettingsScreen from '../screens/settings/SettingsScreen';
 import TimelineScreen from '../screens/timeline/TimelineScreen';
+import DailyBriefScreen from '../screens/brief/DailyBriefScreen';
 import useTheme from '../hooks/useTheme';
 
 const Tab = createBottomTabNavigator();
@@ -76,6 +77,11 @@ export default function AppNavigator() {
       <Tab.Screen
         name="Timeline"
         component={TimelineScreen}
+        options={{ tabBarButton: () => null }}
+      />
+      <Tab.Screen
+        name="DailyBrief"
+        component={DailyBriefScreen}
         options={{ tabBarButton: () => null }}
       />
     </Tab.Navigator>
