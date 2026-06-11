@@ -15,6 +15,84 @@ const logger = require('../utils/logger');
 const router = express.Router();
 
 /**
+ * GET /account/stats
+ * Returns rich memory analytics for the authenticated user.
+ *
+ * Returns: { total, thisWeek, thisMonth, avgPerWeek, inceptionDate, sources }
+ */
+router.get('/stats', auth, async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+
+    const { data: memories, error } = await supabase
+      .from('embeddings')
+      .select('created_at, source_label')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      logger.error({ err: error.message, userId }, 'Failed to fetch stats');
+      return res.status(500).json({ error: 'Failed to load brain statistics.' });
+    }
+
+    const total = memories?.length || 0;
+
+    if (total === 0) {
+      return res.status(200).json({
+        total: 0,
+        thisWeek: 0,
+        thisMonth: 0,
+        avgPerWeek: 0,
+        inceptionDate: null,
+        sources: [],
+      });
+    }
+
+    const now = Date.now();
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const monthMs = 30 * 24 * 60 * 60 * 1000;
+
+    let thisWeek = 0;
+    let thisMonth = 0;
+    const sourceCounts = {};
+
+    memories.forEach((m) => {
+      const t = new Date(m.created_at).getTime();
+      if (now - t <= weekMs) thisWeek++;
+      if (now - t <= monthMs) thisMonth++;
+
+      const src = m.source_label || 'manual upload';
+      sourceCounts[src] = (sourceCounts[src] || 0) + 1;
+    });
+
+    // Sort sources descending and cap at 5
+    const sources = Object.entries(sourceCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([label, count]) => ({ label, count }));
+
+    // Weekly average (from inception to now)
+    const inceptionDate = memories[0].created_at;
+    const ageMs = now - new Date(inceptionDate).getTime();
+    const ageWeeks = Math.max(1, ageMs / weekMs);
+    const avgPerWeek = Math.round((total / ageWeeks) * 10) / 10;
+
+    logger.info({ userId, total, thisWeek, thisMonth }, 'Brain stats computed');
+
+    return res.status(200).json({
+      total,
+      thisWeek,
+      thisMonth,
+      avgPerWeek,
+      inceptionDate,
+      sources,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /account/export
  * Exports all user memories as a plain-text file.
  * Format: Each memory is separated by --- and prefixed with its date.
