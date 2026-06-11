@@ -50,6 +50,16 @@
           }
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "newArchEnabled": false,
+            "enableProguardInReleaseBuilds": false,
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ],
       "expo-asset",
       "expo-font"
     ],
