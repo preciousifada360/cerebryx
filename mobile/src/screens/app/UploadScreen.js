@@ -88,6 +88,7 @@ export default function UploadScreen() {
         stored: data.stored,
         summary: data.summary || [],
         actionItems: data.actionItems || [],
+        tags: data.tags || [],
       });
       resultsPanelScale.value = withSpring(1, { damping: 14, stiffness: 200 });
       resultsPanelOpacity.value = withSpring(1);
@@ -250,6 +251,20 @@ export default function UploadScreen() {
                       <Text style={s.actionItemText}>{item}</Text>
                     </View>
                   ))}
+                </View>
+              )}
+
+              {/* AI-detected Tags */}
+              {uploadResult.tags && uploadResult.tags.length > 0 && (
+                <View style={s.tagsSection}>
+                  <Text style={s.actionItemsLabel}>Tagged as</Text>
+                  <View style={s.tagsRow}>
+                    {uploadResult.tags.map((tag) => (
+                      <View key={tag} style={s.tagChip}>
+                        <Text style={s.tagChipText}>#{tag}</Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
               )}
 
@@ -540,6 +555,30 @@ const makeStyles = (theme) =>
       color: theme.colors.textPrimary,
       flex: 1,
       lineHeight: 20,
+    },
+    tagsSection: {
+      padding: theme.spacing.md,
+      paddingTop: 0,
+      gap: theme.spacing.xs,
+    },
+    tagsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginTop: theme.spacing.xs,
+    },
+    tagChip: {
+      backgroundColor: theme.colors.primaryLight,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 99,
+      borderWidth: 1,
+      borderColor: theme.colors.primary + '40',
+    },
+    tagChipText: {
+      fontSize: 12,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.primary,
     },
     resultsPanelActions: {
       flexDirection: 'row',

@@ -222,14 +222,17 @@ async function processAndStoreText(userId, text, options = {}) {
     }));
 
     // 6. Bulk insert/upsert new embeddings into Supabase using ON CONFLICT DO NOTHING (ignoreDuplicates)
-    const { error: insertError } = await supabase
+    const { data: insertedRows, error: insertError } = await supabase
       .from('embeddings')
-      .upsert(insertPayload, { onConflict: 'user_id,chunk_hash', ignoreDuplicates: true });
+      .upsert(insertPayload, { onConflict: 'user_id,chunk_hash', ignoreDuplicates: true })
+      .select('id');
 
     if (insertError) {
       logger.error({ err: insertError.message, userId }, 'Bulk embedding upsert failed');
       throw new Error(`Failed to store embeddings: ${insertError.message}`);
     }
+
+    const embeddingIds = (insertedRows || []).map((r) => r.id).filter(Boolean);
 
     logger.debug(
       { userId, stored: newChunks.length, skipped: skippedCount },
@@ -239,6 +242,7 @@ async function processAndStoreText(userId, text, options = {}) {
     return {
       stored: newChunks.length,
       skipped: skippedCount,
+      embeddingIds,
     };
   } catch (error) {
     logger.error(

@@ -311,6 +311,7 @@ async function ingestText(userId, rawText, sourceLabel) {
     stored: result.stored,
     skipped: result.skipped,
     sourceLabel,
+    embeddingIds: result.embeddingIds || [],
   };
 }
 

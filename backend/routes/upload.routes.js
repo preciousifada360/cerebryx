@@ -91,15 +91,17 @@ router.post('/', auth, uploadLimiter, async (req, res, next) => {
       'Upload ingestion completed'
     );
 
-    // ── AI Summary + Action Items (non-blocking, best-effort) ──
+    // ── AI Summary + Action Items + Tags (non-blocking, best-effort) ──
     let summary = [];
     let actionItems = [];
+    let suggestedTags = [];
     try {
-      const truncated = text.trim().substring(0, 6000); // cap context to avoid token bloat
+      const truncated = text.trim().substring(0, 6000);
       const model = getModel();
-      const summaryPrompt = `You are a concise note analyser. Given the text below, return a JSON object with exactly two fields:
+      const summaryPrompt = `You are a concise note analyser. Given the text below, return a JSON object with exactly three fields:
 1. "summary": an array of 2-5 short bullet strings capturing the key facts/decisions.
 2. "actionItems": an array of strings for any clear action items or tasks mentioned. Empty array if none.
+3. "tags": an array of 2-4 lowercase topic tags from ONLY this list: work, health, ideas, learning, personal, finance, goals, meeting, travel, project, research, family, fitness, creativity, tech. Empty array if none fit well.
 
 Return ONLY the JSON object, no markdown, no explanation.
 
@@ -108,7 +110,7 @@ ${truncated}`;
 
       const summaryResult = await model.generateContent({
         contents: [{ role: 'user', parts: [{ text: summaryPrompt }] }],
-        generationConfig: { maxOutputTokens: 500, temperature: 0.1 },
+        generationConfig: { maxOutputTokens: 600, temperature: 0.1 },
       });
 
       const raw = summaryResult.response.text().trim()
@@ -116,9 +118,18 @@ ${truncated}`;
       const parsed = JSON.parse(raw);
       summary = Array.isArray(parsed.summary) ? parsed.summary : [];
       actionItems = Array.isArray(parsed.actionItems) ? parsed.actionItems : [];
+      suggestedTags = Array.isArray(parsed.tags) ? parsed.tags.slice(0, 4) : [];
+
+      // Store tags back onto the embeddings we just created
+      if (suggestedTags.length > 0 && result.embeddingIds && result.embeddingIds.length > 0) {
+        await supabase
+          .from('embeddings')
+          .update({ tags: suggestedTags })
+          .in('id', result.embeddingIds)
+          .eq('user_id', req.user.userId);
+      }
     } catch (summaryErr) {
-      // Summary is best-effort — never block the response
-      logger.warn({ err: summaryErr.message }, 'AI summary generation failed (non-fatal)');
+      logger.warn({ err: summaryErr.message }, 'AI summary/tag generation failed (non-fatal)');
     }
 
     return res.status(200).json({
@@ -127,6 +138,7 @@ ${truncated}`;
       skipped: result.skipped,
       summary,
       actionItems,
+      tags: suggestedTags,
     });
   } catch (err) {
     next(err);

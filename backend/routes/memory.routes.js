@@ -26,7 +26,7 @@ router.get('/', auth, async (req, res, next) => {
 
     const { data: memories, error, count } = await supabase
       .from('embeddings')
-      .select('id, chunk_text, created_at, retrieval_count, source_label', { count: 'exact' })
+      .select('id, chunk_text, created_at, retrieval_count, source_label, tags', { count: 'exact' })
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
@@ -45,16 +45,55 @@ router.get('/', auth, async (req, res, next) => {
 });
 
 /**
- * GET /memories/search?q=keyword&source=voice
+ * GET /memories/tags
+ * Returns all distinct tags used by the authenticated user, sorted by frequency.
+ *
+ * Returns: { tags: Array<{ label: string, count: number }> }
+ */
+router.get('/tags', auth, async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+
+    const { data: memories, error } = await supabase
+      .from('embeddings')
+      .select('tags')
+      .eq('user_id', userId)
+      .not('tags', 'is', null);
+
+    if (error) {
+      logger.error({ err: error.message, userId }, 'Error fetching tags');
+      return res.status(500).json({ error: 'Failed to fetch tags.' });
+    }
+
+    // Flatten and count all tags
+    const tagCounts = {};
+    (memories || []).forEach((m) => {
+      (m.tags || []).forEach((tag) => {
+        if (tag) tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+      });
+    });
+
+    const tags = Object.entries(tagCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count]) => ({ label, count }));
+
+    return res.status(200).json({ tags });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /memories/search?q=keyword&source=voice&tag=work
  * Full-text keyword search across user's memory chunks.
- * Supports optional source_label filter.
+ * Supports optional source_label and tag filters.
  *
  * Returns: { memories: Array, total: number }
  */
 router.get('/search', auth, async (req, res, next) => {
   try {
     const userId = req.user.userId;
-    const { q, source } = req.query;
+    const { q, source, tag } = req.query;
 
     if (!q || typeof q !== 'string' || q.trim().length === 0) {
       return res.status(400).json({ error: 'Search query "q" is required.' });
@@ -67,7 +106,7 @@ router.get('/search', auth, async (req, res, next) => {
 
     let query = supabase
       .from('embeddings')
-      .select('id, chunk_text, created_at, retrieval_count, source_label', { count: 'exact' })
+      .select('id, chunk_text, created_at, retrieval_count, source_label, tags', { count: 'exact' })
       .eq('user_id', userId)
       .ilike('chunk_text', `%${searchTerm}%`)
       .order('created_at', { ascending: false })
@@ -76,6 +115,11 @@ router.get('/search', auth, async (req, res, next) => {
     // Optional source filter
     if (source && typeof source === 'string' && source.trim().length > 0) {
       query = query.eq('source_label', source.trim().toLowerCase());
+    }
+
+    // Optional tag filter (Postgres array contains)
+    if (tag && typeof tag === 'string' && tag.trim().length > 0) {
+      query = query.contains('tags', [tag.trim().toLowerCase()]);
     }
 
     const { data: memories, error, count } = await query;

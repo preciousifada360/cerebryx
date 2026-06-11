@@ -119,6 +119,7 @@ export default function MemoryCard({ memory, onPress, onDelete }) {
   };
 
   const s = makeStyles(theme);
+  const tags = memory.tags || [];
 
   return (
     <Pressable 
@@ -133,6 +134,17 @@ export default function MemoryCard({ memory, onPress, onDelete }) {
       <Text style={s.contentText}>
         {truncatedText}
       </Text>
+
+      {/* Tag pills */}
+      {tags.length > 0 && (
+        <View style={s.tagsRow}>
+          {tags.map((tag) => (
+            <View key={tag} style={s.tagChip}>
+              <Text style={s.tagText}>#{tag}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       
       <View style={s.footer}>
         <View style={s.footerLeft}>
@@ -207,5 +219,22 @@ const makeStyles = (theme) =>
       fontSize: theme.typography.xs.fontSize,
       fontFamily: theme.typography.fontFamily,
       color: theme.colors.textTertiary,
+    },
+    tagsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 4,
+      marginBottom: theme.spacing.sm,
+    },
+    tagChip: {
+      backgroundColor: theme.colors.primaryLight,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 99,
+    },
+    tagText: {
+      fontSize: 10,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.primary,
     },
   });

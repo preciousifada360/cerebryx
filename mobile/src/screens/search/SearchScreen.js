@@ -35,12 +35,24 @@ export default function SearchScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [activeSource, setActiveSource] = useState('all');
+  const [activeTag, setActiveTag] = useState(null);
+  const [userTags, setUserTags] = useState([]);
   const [selectedMemory, setSelectedMemory] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
   const debounceRef = useRef(null);
 
-  const performSearch = useCallback(async (searchText, source) => {
-    if (!searchText || searchText.trim().length < 2) {
+  // Load user's tags on mount
+  React.useEffect(() => {
+    api.get('/memories/tags')
+      .then((r) => setUserTags((r.data?.tags || []).slice(0, 8)))
+      .catch(() => {});
+  }, []);
+
+  const performSearch = useCallback(async (searchText, source, tag) => {
+    const hasText = searchText && searchText.trim().length >= 2;
+    const hasFilter = (source && source !== 'all') || tag;
+
+    if (!hasText && !hasFilter) {
       setResults([]);
       setTotal(0);
       setHasSearched(false);
@@ -51,13 +63,27 @@ export default function SearchScreen({ navigation }) {
     setHasSearched(true);
 
     try {
-      const params = { q: searchText.trim() };
-      if (source && source !== 'all') {
-        params.source = source;
+      if (hasText) {
+        // Keyword search with optional filters
+        const params = { q: searchText.trim() };
+        if (source && source !== 'all') params.source = source;
+        if (tag) params.tag = tag;
+        const response = await api.get('/memories/search', { params });
+        setResults(response.data.memories || []);
+        setTotal(response.data.total || 0);
+      } else {
+        // Filter-only browse (tag or source, no text query)
+        const response = await api.get('/memories');
+        let filtered = response.data?.memories || [];
+        if (source && source !== 'all') {
+          filtered = filtered.filter((m) => m.source_label === source);
+        }
+        if (tag) {
+          filtered = filtered.filter((m) => (m.tags || []).includes(tag));
+        }
+        setResults(filtered);
+        setTotal(filtered.length);
       }
-      const response = await api.get('/memories/search', { params });
-      setResults(response.data.memories || []);
-      setTotal(response.data.total || 0);
     } catch (err) {
       console.error('Search failed:', err);
       setResults([]);
@@ -71,19 +97,24 @@ export default function SearchScreen({ navigation }) {
     setQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      performSearch(text, activeSource);
+      performSearch(text, activeSource, activeTag);
     }, 400);
   };
 
   const handleSourceFilter = (sourceKey) => {
     setActiveSource(sourceKey);
-    if (query.trim().length >= 2) {
-      performSearch(query, sourceKey);
-    }
+    performSearch(query, sourceKey, activeTag);
+  };
+
+  const handleTagFilter = (tag) => {
+    const newTag = activeTag === tag ? null : tag; // toggle
+    setActiveTag(newTag);
+    performSearch(query, activeSource, newTag);
   };
 
   const handleClear = () => {
     setQuery('');
+    setActiveTag(null);
     setResults([]);
     setTotal(0);
     setHasSearched(false);
@@ -169,6 +200,42 @@ export default function SearchScreen({ navigation }) {
             </Pressable>
           )}
         />
+
+        {/* Tag Filter Pills (only shown when user has tags) */}
+        {userTags.length > 0 && (
+          <FlatList
+            data={userTags}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(item) => item.label}
+            contentContainerStyle={[s.pillsContainer, { paddingTop: 6 }]}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => handleTagFilter(item.label)}
+                style={[
+                  s.pill,
+                  s.tagPill,
+                  activeTag === item.label && s.tagPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    s.pillText,
+                    s.tagPillText,
+                    activeTag === item.label && s.pillTextActive,
+                  ]}
+                >
+                  #{item.label}
+                </Text>
+                {item.count > 1 && (
+                  <Text style={[s.tagCount, activeTag === item.label && { color: 'rgba(255,255,255,0.7)' }]}>
+                    {item.count}
+                  </Text>
+                )}
+              </Pressable>
+            )}
+          />
+        )}
       </View>
 
       {/* Results */}
@@ -304,6 +371,23 @@ const makeStyles = (theme) =>
     },
     pillTextActive: {
       color: '#FFFFFF',
+    },
+    tagPill: {
+      backgroundColor: theme.colors.primaryLight,
+      borderColor: theme.colors.primary + '40',
+    },
+    tagPillActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    tagPillText: {
+      color: theme.colors.primary,
+    },
+    tagCount: {
+      fontSize: 10,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.primary + 'AA',
+      marginLeft: 2,
     },
     resultsContainer: {
       flex: 1,
