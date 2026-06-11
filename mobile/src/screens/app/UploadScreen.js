@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Linking,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -19,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as DocumentPicker from 'expo-document-picker';
 import useTheme from '../../hooks/useTheme';
 import api from '../../config/api';
 import VoiceInputButton from '../../components/voice/VoiceInputButton';
@@ -33,14 +35,17 @@ const MAX_CHARS = 50000;
  */
 export default function UploadScreen() {
   const { theme } = useTheme();
+  const [activeTab, setActiveTab] = useState('text'); // 'text' | 'url' | 'pdf'
   const [text, setText] = useState('');
+  const [urlInput, setUrlInput] = useState('');
   const [sourceLabel, setSourceLabel] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isFocused, setIsFocused] = useState(false);
+  const [pdfFile, setPdfFile] = useState(null); // { name, uri, size }
 
   // AI results panel after upload
-  const [uploadResult, setUploadResult] = useState(null); // { stored, summary, actionItems }
+  const [uploadResult, setUploadResult] = useState(null);
 
   // Toast notification state
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
@@ -68,6 +73,7 @@ export default function UploadScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
 
+  // ─── Text Upload Handler ───────────────────────────────────────
   const handleUpload = useCallback(async () => {
     if (!text.trim() || isLoading) return;
 
@@ -83,27 +89,113 @@ export default function UploadScreen() {
       const response = await api.post('/upload', payload);
       const data = response.data;
 
-      // Show results panel with AI summary
       setUploadResult({
         stored: data.stored,
         summary: data.summary || [],
         actionItems: data.actionItems || [],
         tags: data.tags || [],
+        message: data.message,
       });
       resultsPanelScale.value = withSpring(1, { damping: 14, stiffness: 200 });
       resultsPanelOpacity.value = withSpring(1);
-
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (err) {
-      const message =
-        err.response?.data?.error ||
-        err.message ||
-        'Failed to save memories. Please try again.';
+      const message = err.response?.data?.error || err.message || 'Failed to save memories. Please try again.';
       setError(message);
     } finally {
       setIsLoading(false);
     }
   }, [text, sourceLabel, isLoading]);
+
+  // ─── URL Clip Handler ──────────────────────────────────────────
+  const handleUrlClip = useCallback(async () => {
+    if (!urlInput.trim() || isLoading) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Keyboard.dismiss();
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await api.post('/upload/url', { url: urlInput.trim() });
+      const data = response.data;
+
+      setUploadResult({
+        stored: data.stored,
+        summary: data.summary || [],
+        actionItems: data.actionItems || [],
+        tags: data.tags || [],
+        message: data.message,
+        title: data.title,
+      });
+      resultsPanelScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+      resultsPanelOpacity.value = withSpring(1);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (err) {
+      const message = err.response?.data?.error || err.message || 'Failed to clip URL.';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [urlInput, isLoading]);
+
+  // ─── PDF Upload Handler ────────────────────────────────────────
+  const handlePickPdf = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+      const asset = result.assets[0];
+      setPdfFile({ name: asset.name, uri: asset.uri, size: asset.size });
+      setError(null);
+    } catch (err) {
+      setError('Could not open file picker.');
+    }
+  }, []);
+
+  const handlePdfUpload = useCallback(async () => {
+    if (!pdfFile || isLoading) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('pdf', {
+        uri: pdfFile.uri,
+        name: pdfFile.name,
+        type: 'application/pdf',
+      });
+
+      const response = await api.post('/upload/pdf', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000, // PDFs can be large
+      });
+      const data = response.data;
+
+      setUploadResult({
+        stored: data.stored,
+        summary: data.summary || [],
+        actionItems: data.actionItems || [],
+        tags: data.tags || [],
+        message: data.message,
+        title: data.title,
+        pages: data.pages,
+      });
+      resultsPanelScale.value = withSpring(1, { damping: 14, stiffness: 200 });
+      resultsPanelOpacity.value = withSpring(1);
+      setPdfFile(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (err) {
+      const message = err.response?.data?.error || err.message || 'Failed to upload PDF.';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [pdfFile, isLoading]);
 
   const handlePressIn = () => {
     if (text.trim() && !isLoading) {
@@ -134,8 +226,32 @@ export default function UploadScreen() {
         <View style={s.header}>
           <Text style={s.headerTitle}>Save to Brain</Text>
           <Text style={s.headerSubtitle}>
-            Paste notes, chats, or anything worth remembering
+            Paste text, clip a URL, or upload a PDF
           </Text>
+        </View>
+
+        {/* Tab Bar */}
+        <View style={s.tabBar}>
+          {[
+            { key: 'text',  icon: 'edit-3',    label: 'Text'  },
+            { key: 'url',   icon: 'link',       label: 'URL Clip' },
+            { key: 'pdf',   icon: 'file-text',  label: 'PDF'   },
+          ].map((tab) => (
+            <Pressable
+              key={tab.key}
+              onPress={() => { setActiveTab(tab.key); setError(null); setUploadResult(null); }}
+              style={[s.tabItem, activeTab === tab.key && s.tabItemActive]}
+            >
+              <Feather
+                name={tab.icon}
+                size={14}
+                color={activeTab === tab.key ? theme.colors.primary : theme.colors.textTertiary}
+              />
+              <Text style={[s.tabLabel, activeTab === tab.key && s.tabLabelActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
         <ScrollView
@@ -143,79 +259,137 @@ export default function UploadScreen() {
           contentContainerStyle={s.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Source Label Pills */}
-          <View style={s.pillRow}>
-            <Text style={s.pillLabel}>Source type:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.pillScroll}>
-              {sourcePills.map((pill) => (
-                <Pressable
-                  key={pill}
-                  onPress={() => setSourceLabel(sourceLabel === pill ? '' : pill)}
-                  style={[
-                    s.pill,
-                    sourceLabel === pill && s.pillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      s.pillText,
-                      sourceLabel === pill && s.pillTextActive,
-                    ]}
-                  >
-                    {pill}
+          {/* ─── TEXT TAB ─── */}
+          {activeTab === 'text' && (
+            <>
+              {/* Source Label Pills */}
+              <View style={s.pillRow}>
+                <Text style={s.pillLabel}>Source type:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.pillScroll}>
+                  {sourcePills.map((pill) => (
+                    <Pressable
+                      key={pill}
+                      onPress={() => setSourceLabel(sourceLabel === pill ? '' : pill)}
+                      style={[s.pill, sourceLabel === pill && s.pillActive]}
+                    >
+                      <Text style={[s.pillText, sourceLabel === pill && s.pillTextActive]}>{pill}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+
+              <View style={[s.inputWrapper, isFocused && s.inputWrapperFocused]}>
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={isFocused ? '' : 'Example: Weekly team sync. Sarah taking lead on design sprint. Launch pushed to Q3...'}
+                  placeholderTextColor={theme.colors.textTertiary}
+                  style={s.textInput}
+                  multiline
+                  textAlignVertical="top"
+                  editable={!isLoading}
+                  scrollEnabled={false}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                />
+              </View>
+
+              <View style={s.counterRow}>
+                <Feather name="type" size={14} color={isOverLimit ? theme.colors.error : theme.colors.textTertiary} />
+                <Text style={[s.counterText, isOverLimit && s.counterTextError]}>
+                  {charCount.toLocaleString()} / {MAX_CHARS.toLocaleString()}
+                </Text>
+              </View>
+
+              <VoiceInputButton
+                onTranscript={(transcribedText) => {
+                  if (transcribedText) {
+                    setText((prevText) => {
+                      const prefix = prevText.trim() ? `${prevText}\n\n` : '';
+                      return `${prefix}${transcribedText}`;
+                    });
+                  }
+                }}
+              />
+            </>
+          )}
+
+          {/* ─── URL TAB ─── */}
+          {activeTab === 'url' && (
+            <>
+              <View style={s.urlHintCard}>
+                <Feather name="globe" size={20} color={theme.colors.primary} />
+                <View style={s.urlHintText}>
+                  <Text style={s.urlHintTitle}>Clip any article or webpage</Text>
+                  <Text style={s.urlHintSub}>
+                    Paste a URL below. Cerebryx fetches the page, extracts the readable content, and stores it in your brain — with AI summary and tags.
                   </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
+                </View>
+              </View>
 
-          {/* Text Input Area */}
-          <View style={[s.inputWrapper, isFocused && s.inputWrapperFocused]}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder={isFocused ? "" : "Example: Weekly team sync. Sarah taking lead on design sprint. Launch pushed to Q3. Budget approved for new tools — need to decide which ones by end of month."}
-              placeholderTextColor={theme.colors.textTertiary}
-              style={s.textInput}
-              multiline
-              textAlignVertical="top"
-              editable={!isLoading}
-              scrollEnabled={false}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-            />
-          </View>
+              <View style={[s.inputWrapper, s.urlInputWrapper]}>
+                <Feather name="link" size={16} color={theme.colors.textTertiary} style={{ marginBottom: 4 }} />
+                <TextInput
+                  value={urlInput}
+                  onChangeText={setUrlInput}
+                  placeholder="https://example.com/article"
+                  placeholderTextColor={theme.colors.textTertiary}
+                  style={s.urlInput}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  returnKeyType="go"
+                  onSubmitEditing={handleUrlClip}
+                  editable={!isLoading}
+                />
+              </View>
+            </>
+          )}
 
-          {/* Character Counter */}
-          <View style={s.counterRow}>
-            <Feather
-              name="type"
-              size={14}
-              color={isOverLimit ? theme.colors.error : theme.colors.textTertiary}
-            />
-            <Text
-              style={[
-                s.counterText,
-                isOverLimit && s.counterTextError,
-              ]}
-            >
-              {charCount.toLocaleString()} / {MAX_CHARS.toLocaleString()}
-            </Text>
-          </View>
+          {/* ─── PDF TAB ─── */}
+          {activeTab === 'pdf' && (
+            <>
+              <View style={s.urlHintCard}>
+                <Feather name="file-text" size={20} color={theme.colors.primary} />
+                <View style={s.urlHintText}>
+                  <Text style={s.urlHintTitle}>Upload a PDF document</Text>
+                  <Text style={s.urlHintSub}>
+                    Reports, research papers, contracts — Cerebryx extracts the text, summarises it, and makes it searchable in your brain.
+                  </Text>
+                </View>
+              </View>
 
-          {/* Voice Input Button */}
-          <VoiceInputButton
-            onTranscript={(transcribedText) => {
-              if (transcribedText) {
-                setText((prevText) => {
-                  const prefix = prevText.trim() ? `${prevText}\n\n` : '';
-                  return `${prefix}${transcribedText}`;
-                });
-              }
-            }}
-          />
+              <Pressable style={s.pdfPickerButton} onPress={handlePickPdf} disabled={isLoading}>
+                <Feather
+                  name={pdfFile ? 'check-circle' : 'upload'}
+                  size={22}
+                  color={pdfFile ? theme.colors.success || '#22C55E' : theme.colors.primary}
+                />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  {pdfFile ? (
+                    <>
+                      <Text style={s.pdfFileName} numberOfLines={1}>{pdfFile.name}</Text>
+                      <Text style={s.pdfFileSize}>
+                        {pdfFile.size ? `${(pdfFile.size / 1024).toFixed(0)} KB` : 'Ready to upload'}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={s.pdfPickLabel}>Choose PDF file</Text>
+                      <Text style={s.pdfPickSub}>Max 20MB · Text-based PDFs only</Text>
+                    </>
+                  )}
+                </View>
+                {pdfFile && (
+                  <Pressable onPress={() => setPdfFile(null)} hitSlop={8}>
+                    <Feather name="x" size={18} color={theme.colors.textTertiary} />
+                  </Pressable>
+                )}
+              </Pressable>
+            </>
+          )}
 
-          {/* Error Banner */}
+          {/* Error Banner (shared) */}
           {error && (
             <View style={s.errorBanner}>
               <Feather name="alert-circle" size={16} color={theme.colors.error} style={s.errorIcon} />
@@ -223,12 +397,16 @@ export default function UploadScreen() {
             </View>
           )}
 
-          {/* AI Results Panel */}
+          {/* AI Results Panel (shared) */}
           {uploadResult && (
             <Animated.View style={[s.resultsPanel, animatedResultsStyle]}>
               <View style={s.resultsPanelHeader}>
                 <Text style={s.resultsPanelTitle}>✨ What your brain captured</Text>
-                <Text style={s.resultsPanelSub}>{uploadResult.stored} chunk{uploadResult.stored !== 1 ? 's' : ''} stored</Text>
+                <Text style={s.resultsPanelSub}>
+                  {uploadResult.title ? `"${uploadResult.title}" · ` : ''}
+                  {uploadResult.stored} chunk{uploadResult.stored !== 1 ? 's' : ''} stored
+                  {uploadResult.pages ? ` · ${uploadResult.pages}p PDF` : ''}
+                </Text>
               </View>
 
               {uploadResult.summary.length > 0 && (
@@ -254,7 +432,6 @@ export default function UploadScreen() {
                 </View>
               )}
 
-              {/* AI-detected Tags */}
               {uploadResult.tags && uploadResult.tags.length > 0 && (
                 <View style={s.tagsSection}>
                   <Text style={s.actionItemsLabel}>Tagged as</Text>
@@ -272,11 +449,9 @@ export default function UploadScreen() {
                 <Pressable
                   style={s.askButton}
                   onPress={() => {
-                    const q = uploadResult.summary[0]
-                      ? `Tell me more about: "${uploadResult.summary[0]}"`
-                      : 'What did I just save?';
                     setUploadResult(null);
                     setText('');
+                    setUrlInput('');
                     setSourceLabel('');
                   }}
                 >
@@ -288,29 +463,62 @@ export default function UploadScreen() {
           )}
         </ScrollView>
 
-        {/* Upload Button */}
+        {/* Action Button */}
         <View style={s.buttonContainer}>
-          <Animated.View style={animatedSendStyle}>
+          {activeTab === 'text' && (
+            <Animated.View style={animatedSendStyle}>
+              <Pressable
+                onPress={handleUpload}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                disabled={isEmpty || isOverLimit || isLoading}
+                style={[s.uploadButton, (isEmpty || isOverLimit || isLoading) && s.uploadButtonDisabled]}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather name="upload-cloud" size={20} color="#FFFFFF" style={s.buttonIcon} />
+                    <Text style={s.uploadButtonText}>Save to brain</Text>
+                  </>
+                )}
+              </Pressable>
+            </Animated.View>
+          )}
+
+          {activeTab === 'url' && (
             <Pressable
-              onPress={handleUpload}
-              onPressIn={handlePressIn}
-              onPressOut={handlePressOut}
-              disabled={isEmpty || isOverLimit || isLoading}
-              style={[
-                s.uploadButton,
-                (isEmpty || isOverLimit || isLoading) && s.uploadButtonDisabled,
-              ]}
+              onPress={handleUrlClip}
+              disabled={!urlInput.trim() || isLoading}
+              style={[s.uploadButton, (!urlInput.trim() || isLoading) && s.uploadButtonDisabled]}
             >
               {isLoading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Feather name="upload-cloud" size={20} color="#FFFFFF" style={s.buttonIcon} />
-                  <Text style={s.uploadButtonText}>Save to brain</Text>
+                  <Feather name="link" size={20} color="#FFFFFF" style={s.buttonIcon} />
+                  <Text style={s.uploadButtonText}>Clip Article</Text>
                 </>
               )}
             </Pressable>
-          </Animated.View>
+          )}
+
+          {activeTab === 'pdf' && (
+            <Pressable
+              onPress={pdfFile ? handlePdfUpload : handlePickPdf}
+              disabled={isLoading}
+              style={[s.uploadButton, isLoading && s.uploadButtonDisabled]}
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Feather name={pdfFile ? 'upload-cloud' : 'file-text'} size={20} color="#FFFFFF" style={s.buttonIcon} />
+                  <Text style={s.uploadButtonText}>{pdfFile ? 'Upload PDF' : 'Pick PDF'}</Text>
+                </>
+              )}
+            </Pressable>
+          )}
         </View>
 
         {/* Toast Notification */}
@@ -351,6 +559,109 @@ const makeStyles = (theme) =>
       fontFamily: theme.typography.fontFamily,
       color: theme.colors.textSecondary,
       marginTop: 2,
+    },
+    // Tab Bar
+    tabBar: {
+      flexDirection: 'row',
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      backgroundColor: theme.colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      gap: 4,
+    },
+    tabItem: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      borderRadius: theme.borderRadius.sm,
+      gap: 5,
+    },
+    tabItemActive: {
+      backgroundColor: theme.colors.primaryLight,
+    },
+    tabLabel: {
+      fontSize: 12,
+      fontFamily: theme.typography.fontFamilyMedium,
+      color: theme.colors.textTertiary,
+    },
+    tabLabelActive: {
+      color: theme.colors.primary,
+    },
+    // URL hint card
+    urlHintCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      backgroundColor: theme.colors.primaryLight,
+      borderRadius: theme.borderRadius.md,
+      padding: theme.spacing.md,
+      marginBottom: theme.spacing.md,
+      gap: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.primary + '25',
+    },
+    urlHintText: {
+      flex: 1,
+    },
+    urlHintTitle: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.primary,
+      marginBottom: 4,
+    },
+    urlHintSub: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textSecondary,
+      lineHeight: 18,
+    },
+    // URL Input
+    urlInputWrapper: {
+      minHeight: 80,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.md,
+      marginBottom: theme.spacing.md,
+    },
+    urlInput: {
+      fontSize: theme.typography.md.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textPrimary,
+    },
+    // PDF Picker
+    pdfPickerButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderWidth: 2,
+      borderColor: theme.colors.border,
+      borderStyle: 'dashed',
+      borderRadius: theme.borderRadius.md,
+      padding: theme.spacing.lg,
+      marginBottom: theme.spacing.md,
+    },
+    pdfPickLabel: {
+      fontSize: theme.typography.md.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textPrimary,
+      marginBottom: 2,
+    },
+    pdfPickSub: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textSecondary,
+    },
+    pdfFileName: {
+      fontSize: theme.typography.sm.fontSize,
+      fontFamily: theme.typography.fontFamilySemiBold,
+      color: theme.colors.textPrimary,
+      marginBottom: 2,
+    },
+    pdfFileSize: {
+      fontSize: theme.typography.xs.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      color: theme.colors.textSecondary,
     },
     scrollArea: {
       flex: 1,
