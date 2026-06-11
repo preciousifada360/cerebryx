@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 const { supabase } = require('../config/db');
 const logger = require('../utils/logger');
+const { getModel } = require('../config/gemini');
 
 /**
  * Persist the Expo Push Token for a given user.
@@ -170,60 +171,191 @@ async function sendMemoryNotification(userId, forceAny = false) {
 }
 
 /**
- * Periodic cron task that surfaces memories to all registered users.
- * Runs sequential dispatches with a 100ms throttle interval to avoid rate limiting.
+ * Generate an AI-curated Brain Brief digest for a single user.
+ * Uses recent memories + one archive memory as context, then asks Gemini
+ * to compose a 30-word morning insight.
+ *
+ * @param {string} userId
+ * @returns {Promise<{ title: string, body: string, memoryId: string|null }>}
  */
-async function weeklyJob() {
-  logger.info('Running scheduled weekly memory surfacing cron job');
+async function generateBrainBrief(userId) {
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  // Fetch up to 5 recent memories (last 7 days)
+  const { data: recentMemories } = await supabase
+    .from('embeddings')
+    .select('id, chunk_text, created_at')
+    .eq('user_id', userId)
+    .gte('created_at', sevenDaysAgo.toISOString())
+    .order('created_at', { ascending: false })
+    .limit(5);
+
+  // Fetch one archive memory (older than 30 days)
+  const { data: archiveMemories } = await supabase
+    .from('embeddings')
+    .select('id, chunk_text, created_at')
+    .eq('user_id', userId)
+    .lt('created_at', thirtyDaysAgo.toISOString())
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  const archiveMemory = archiveMemories && archiveMemories.length > 0
+    ? archiveMemories[Math.floor(Math.random() * archiveMemories.length)]
+    : null;
+
+  const hasRecent = recentMemories && recentMemories.length > 0;
+  const primaryMemoryId = archiveMemory?.id || recentMemories?.[0]?.id || null;
+
+  if (!hasRecent && !archiveMemory) {
+    return {
+      title: '☀️ Morning Brain Brief',
+      body: 'Your brain is ready. Add some memories today and I will start curating your daily brief.',
+      memoryId: null,
+    };
+  }
+
+  // Build prompt context
+  let contextParts = [];
+  if (hasRecent) {
+    const recentSnippets = recentMemories
+      .slice(0, 3)
+      .map((m) => `• ${m.chunk_text.substring(0, 120)}`)
+      .join('\n');
+    contextParts.push(`RECENT MEMORIES (last 7 days):\n${recentSnippets}`);
+  }
+  if (archiveMemory) {
+    const archiveDate = new Date(archiveMemory.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    contextParts.push(`ARCHIVE MEMORY (from ${archiveDate}):\n• ${archiveMemory.chunk_text.substring(0, 150)}`);
+  }
+
+  const prompt = `You are writing a daily brain brief — a one-sentence morning insight for someone reviewing their personal notes. It should feel like a thoughtful friend surfacing a connection or reminder.\n\nWrite EXACTLY one sentence (max 30 words). No quotes, no em-dashes. Start with what's most interesting.\n\nCONTEXT FROM USER'S BRAIN:\n${contextParts.join('\n\n')}`;
 
   try {
-    // Find all users who have active push tokens
+    const model = getModel();
+    const result = await model.generateContent({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 80, temperature: 0.7 },
+    });
+    const briefText = result.response.text().trim().replace(/^["']|["']$/g, '');
+    return {
+      title: '☀️ Morning Brain Brief',
+      body: briefText,
+      memoryId: primaryMemoryId,
+    };
+  } catch (geminiErr) {
+    logger.warn({ err: geminiErr.message, userId }, 'Gemini brief generation failed, using fallback');
+    // Fallback: use archive memory preview or recent snippet
+    const fallbackMemory = archiveMemory || recentMemories[0];
+    const dateStr = new Date(fallbackMemory.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      title: `☀️ From your brain — ${dateStr}`,
+      body: fallbackMemory.chunk_text.substring(0, 100),
+      memoryId: fallbackMemory.id,
+    };
+  }
+}
+
+/**
+ * Daily Brain Brief cron job.
+ * Fetches all users with push tokens, generates an AI brain brief, and dispatches.
+ * Runs daily at 8:00 AM.
+ */
+async function dailyBrainBriefJob() {
+  logger.info('Running daily Brain Brief cron job');
+
+  try {
     const { data: users, error } = await supabase
       .from('users')
       .select('id')
       .not('push_token', 'is', null);
 
     if (error) {
-      logger.error({ err: error.message }, 'Failed to fetch users with push tokens during cron job');
+      logger.error({ err: error.message }, 'Failed to fetch users for daily brief');
       return;
     }
 
     if (!users || users.length === 0) {
-      logger.info('No registered push tokens found. Skipping weekly job execution.');
+      logger.info('No push tokens found. Skipping daily Brain Brief.');
       return;
     }
 
-    logger.info({ count: users.length }, `Dispatching surfacing notifications to ${users.length} users`);
+    logger.info({ count: users.length }, 'Dispatching daily Brain Brief notifications');
 
     for (const user of users) {
       try {
-        await sendMemoryNotification(user.id);
-      } catch (err) {
-        logger.error({ err: err.message, userId: user.id }, 'Error during scheduled notification dispatch');
+        // Fetch push token
+        const { data: userData } = await supabase
+          .from('users')
+          .select('push_token')
+          .eq('id', user.id)
+          .single();
+
+        if (!userData?.push_token) continue;
+
+        const { title, body, memoryId } = await generateBrainBrief(user.id);
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const resp = await fetch('https://exp.host/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              to: userData.push_token,
+              title,
+              body,
+              data: { memoryId, type: 'brain_brief' },
+              sound: 'default',
+            }),
+            signal: controller.signal,
+          });
+          const respJson = await resp.json();
+          const ticket = respJson.data;
+          if (ticket?.status === 'error') {
+            logger.error({ ticketDetails: ticket.details, userId: user.id }, 'Expo push error for brain brief');
+          } else {
+            logger.info({ userId: user.id, ticketId: ticket?.id }, 'Brain Brief dispatched');
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (userErr) {
+        logger.error({ err: userErr.message, userId: user.id }, 'Error dispatching Brain Brief for user');
       }
-      // 100ms throttle delay between users
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // 200ms throttle
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
-  } catch (jobError) {
-    logger.error({ err: jobError.message }, 'Fatal error executing weekly notification cron job');
+  } catch (jobErr) {
+    logger.error({ err: jobErr.message }, 'Fatal error in daily Brain Brief cron job');
   }
 }
 
 /**
- * Initializes and schedules the background weekly memory surfacing task.
- * Scheduled to run every Monday at 9:00 AM ('0 9 * * 1').
+ * Legacy weekly random memory job (kept for backward compat / manual trigger).
+ */
+async function weeklyJob() {
+  return dailyBrainBriefJob();
+}
+
+/**
+ * Initializes and schedules the daily Brain Brief cron task.
+ * Runs every day at 8:00 AM server time.
  */
 function startCronJob() {
-  // Cron schedule: minute (0), hour (9), day-of-month (*), month (*), day-of-week (1 = Monday)
-  cron.schedule('0 9 * * 1', () => {
-    weeklyJob();
+  // Daily at 8:00 AM
+  cron.schedule('0 8 * * *', () => {
+    dailyBrainBriefJob();
   });
-  logger.info('Scheduled weekly memory surfacing cron task (Mondays at 9:00 AM)');
+  logger.info('Scheduled daily Brain Brief cron task (every day at 8:00 AM)');
 }
 
 module.exports = {
   savePushToken,
   sendMemoryNotification,
+  generateBrainBrief,
+  dailyBrainBriefJob,
   weeklyJob,
   startCronJob,
 };

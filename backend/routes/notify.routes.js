@@ -53,4 +53,30 @@ router.post('/test', auth, async (req, res, next) => {
   }
 });
 
+/**
+ * POST /notify/brief
+ * Immediately triggers the AI Brain Brief for the authenticated user.
+ * Used for manual testing without waiting for the daily cron.
+ */
+router.post('/brief', auth, async (req, res, next) => {
+  try {
+    logger.info({ userId: req.user.userId }, 'Triggering manual Brain Brief notification');
+
+    // Generate the brief preview (no push, just preview)
+    const brief = await notifyService.generateBrainBrief(req.user.userId);
+
+    // Also attempt to dispatch via push if token exists
+    await notifyService.dailyBrainBriefJob().catch(() => {});
+
+    return res.status(200).json({
+      success: true,
+      preview: brief,
+      message: 'Brain Brief triggered. Check your device for the notification.',
+    });
+  } catch (err) {
+    logger.error({ err: err.message, userId: req.user?.userId }, 'Error triggering Brain Brief');
+    next(err);
+  }
+});
+
 module.exports = router;
