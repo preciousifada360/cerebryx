@@ -1,10 +1,10 @@
 # Cerebryx
 
-> Your personal AI memory system — a second brain that actually remembers.
+> Your open-source personal AI memory system: a second brain that actually remembers.
 
 ## What is Cerebryx?
 
-A mobile-first personal AI memory system. Store notes, conversations, and documents. Ask questions and get AI-powered answers grounded in *your own data* — with citations, not hallucinations.
+A mobile-first, open-source personal AI memory system. Store notes, conversations, and documents. Ask questions and get AI-powered answers grounded in *your own data*, with citations you can check.
 
 ## Tech Stack
 
@@ -16,6 +16,8 @@ A mobile-first personal AI memory system. Store notes, conversations, and docume
 - **Hosting:** Render.com + Expo EAS Build
 
 ## Getting Started
+
+You'll need Node.js, a Supabase project, an OpenAI API key and a Gemini API key.
 
 ### Backend
 
@@ -46,6 +48,16 @@ cerebryx/
 └── docs/        # Architecture documentation
 ```
 
+## Contributing
+
+Issues and pull requests are welcome. For major changes, please open an issue first.
+
+## Security
+
+Please report vulnerabilities privately to the maintainer, not in public issues.
+
 ## License
 
-Private — All rights reserved.
+Copyright © 2026 Lighthouse Tech Solutions.
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE).
